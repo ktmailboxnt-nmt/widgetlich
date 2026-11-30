@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Lịch Việt</string>
+    <string name="widget_today_name">Lịch hôm nay</string>
+    <string name="widget_today_description">Ngày dương, ngày âm và Can Chi hôm nay</string>
+    <string name="widget_month_name">Lịch tháng</string>
+    <string name="widget_month_description">Lịch tháng có ngày âm</string>
+    <string name="notification_channel">Nhắc sự kiện</string>
+</resources>
