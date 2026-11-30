@@ -19,6 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - id: sdk
         name: Check Android SDK
@@ -30,7 +31,16 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew :lunar:test :app:assembleDebug :app:assembleRelease --no-daemon 2>&1 | tee build.log
+          # Thử lại tối đa 3 lần nếu kho thư viện từ chối tạm thời (429, timeout).
+          for attempt in 1 2 3; do
+            if ./gradlew :lunar:test :app:assembleDebug :app:assembleRelease --no-daemon 2>&1 | tee build.log; then
+              exit 0
+            fi
+            grep -qE '429|Too Many Requests|Could not GET|timed out' build.log || exit 1
+            echo "Lỗi mạng tạm thời, thử lại sau $((attempt * 60)) giây..."
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Report build errors
         if: failure()
