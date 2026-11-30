@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import vn.widgetlich.app.desk.DeskClockActivity
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -65,6 +68,7 @@ private enum class Tool(val title: String, val emoji: String, val subtitle: Stri
     BUSINESS("Hợp tác làm ăn", "🤝", "Xem tuổi đối tác"),
     HOUSE("Tuổi làm nhà", "🏠", "Kim Lâu, Hoang Ốc, Tam Tai"),
     COMPASS("La bàn phong thủy", "🧭", "Hướng Hỷ thần, Tài thần hôm nay"),
+    DESK("Lịch để bàn", "🕰️", "Đồng hồ to, bầu trời theo giờ"),
 }
 
 /** Tab "Tiện ích": danh sách công cụ xem ngày, xem tuổi, la bàn... */
@@ -74,7 +78,14 @@ fun ToolsScreen(settings: AppSettings, onOpenDate: (LocalDate) -> Unit) {
     BackHandler(enabled = current != null) { current = null }
     val tool = current
     if (tool == null) {
-        ToolMenu(onPick = { current = it })
+        val context = LocalContext.current
+        ToolMenu(onPick = {
+            if (it == Tool.DESK) {
+                context.startActivity(Intent(context, DeskClockActivity::class.java))
+            } else {
+                current = it
+            }
+        })
     } else {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -94,6 +105,7 @@ fun ToolsScreen(settings: AppSettings, onOpenDate: (LocalDate) -> Unit) {
                     Tool.BUSINESS -> CompatibilityScreen(settings, business = true)
                     Tool.HOUSE -> HouseScreen(settings)
                     Tool.COMPASS -> CompassScreen()
+                    Tool.DESK -> Unit
                 }
             }
         }

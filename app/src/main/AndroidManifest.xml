@@ -24,6 +24,24 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".desk.DeskClockActivity"
+            android:exported="false"
+            android:label="@string/desk_clock_name"
+            android:screenOrientation="fullUser"
+            android:theme="@style/Theme.WidgetLich" />
+
+        <service
+            android:name=".desk.DeskDreamService"
+            android:exported="true"
+            android:label="@string/desk_clock_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".widget.TodayWidgetReceiver"
             android:exported="true"
@@ -104,6 +122,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/flip_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.PhotoWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_photo_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_info" />
         </receiver>
     </application>
 </manifest>

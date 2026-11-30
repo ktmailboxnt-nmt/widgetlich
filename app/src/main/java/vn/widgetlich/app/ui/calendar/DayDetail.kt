@@ -6,7 +6,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +57,10 @@ import vn.widgetlich.app.data.WeatherData
 import vn.widgetlich.app.data.weatherIcon
 import vn.widgetlich.app.data.weatherLabel
 import vn.widgetlich.app.ui.components.Fireworks
+import vn.widgetlich.app.ui.components.SkyBackground
+import vn.widgetlich.app.ui.components.rememberCurrentHour
+import vn.widgetlich.app.ui.tet.LixiRain
+import vn.widgetlich.app.ui.tet.TetGradient
 import vn.widgetlich.app.ui.components.MoonIcon
 import vn.widgetlich.app.ui.components.SeasonalParticles
 import vn.widgetlich.app.ui.components.seasonOf
@@ -67,8 +82,12 @@ fun DayDetail(
     note: String?,
     weather: WeatherData?,
     animate: Boolean,
+    skyHero: Boolean,
+    tetActive: Boolean,
     onSaveNote: (String) -> Unit,
     onAddEvent: () -> Unit,
+    onPrevDay: () -> Unit,
+    onNextDay: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val date = LocalDate.of(info.solar.year, info.solar.month, info.solar.day)
@@ -87,6 +106,10 @@ fun DayDetail(
                 else -> null
             },
             animate = animate,
+            sky = skyHero && date == today,
+            tet = tetActive,
+            onPrevDay = onPrevDay,
+            onNextDay = onNextDay,
         )
         if (weather != null && dayWeather != null) {
             SectionCard {
@@ -178,76 +201,155 @@ fun DayDetail(
     }
 }
 
+/**
+ * Thẻ ngày kiểu tờ lịch bloc: vuốt trái/phải để sang ngày khác, tờ lịch lật lên
+ * quanh mép trên như lịch treo tường. Nền: bầu trời theo giờ (hôm nay), màu Tết
+ * hoặc màu chủ đề, kèm hiệu ứng theo mùa.
+ */
 @Composable
-private fun HeroCard(info: DayInfo, relative: String, weatherText: String?, animate: Boolean) {
+private fun HeroCard(
+    info: DayInfo,
+    relative: String,
+    weatherText: String?,
+    animate: Boolean,
+    sky: Boolean,
+    tet: Boolean,
+    onPrevDay: () -> Unit,
+    onNextDay: () -> Unit,
+) {
+    var shown by remember { mutableStateOf(info) }
+    var shownRelative by remember { mutableStateOf(relative) }
+    var shownWeather by remember { mutableStateOf(weatherText) }
+    val rotation = remember { Animatable(0f) }
+    val density = LocalDensity.current
+
+    LaunchedEffect(info.jd) {
+        if (shown.jd == info.jd || !animate) {
+            shown = info
+        } else {
+            val forward = info.jd > shown.jd
+            rotation.animateTo(if (forward) -90f else 90f, tween(170))
+            shown = info
+            shownRelative = relative
+            shownWeather = weatherText
+            rotation.snapTo(if (forward) 90f else -90f)
+            rotation.animateTo(0f, tween(260))
+        }
+        shownRelative = relative
+        shownWeather = weatherText
+    }
+    LaunchedEffect(relative, weatherText) {
+        if (shown.jd == info.jd) {
+            shownRelative = relative
+            shownWeather = weatherText
+        }
+    }
+
+    var drag by remember { mutableFloatStateOf(0f) }
+    val prev by rememberUpdatedState(onPrevDay)
+    val next by rememberUpdatedState(onNextDay)
+    val threshold = with(density) { 70.dp.toPx() }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                rotationX = rotation.value
+                cameraDistance = 14f * density.density
+                transformOrigin = TransformOrigin(0.5f, 0f)
+                translationX = drag * 0.25f
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            drag > threshold -> prev()
+                            drag < -threshold -> next()
+                        }
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f },
+                ) { _, delta -> drag += delta }
+            }
+            .clip(RoundedCornerShape(28.dp))
+            .background(if (tet) TetGradient else AppColors.heroGradient),
+    ) {
+        HeroContent(shown, shownRelative, shownWeather, animate, sky, tet)
+    }
+}
+
+@Composable
+private fun BoxScope.HeroContent(
+    info: DayInfo,
+    relative: String,
+    weatherText: String?,
+    animate: Boolean,
+    sky: Boolean,
+    tet: Boolean,
+) {
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.85f)
     val season = remember(info) { seasonOf(info.lunar) }
     val age = remember(info) { LunarCalendar.moonAge(info.jd) }
     val isTetDay = info.lunar.month == 1 && info.lunar.day <= 3 && !info.lunar.isLeap
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(AppColors.heroGradient),
-    ) {
-        if (animate) {
-            SeasonalParticles(season, Modifier.matchParentSize())
-            if (isTetDay) Fireworks(Modifier.matchParentSize())
+    if (sky) SkyBackground(rememberCurrentHour(), Modifier.matchParentSize(), animate)
+    if (animate) {
+        when {
+            tet -> LixiRain(Modifier.matchParentSize(), count = 8)
+            !sky -> SeasonalParticles(season, Modifier.matchParentSize())
         }
-        Row(
-            Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("${info.dayOfWeekName} · $relative", color = soft, style = MaterialTheme.typography.titleSmall)
-                AnimatedContent(
-                    targetState = info.solar.day,
-                    transitionSpec = {
-                        (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut())
-                    },
-                    label = "solarDay",
-                ) { day ->
-                    Text(
-                        "$day",
-                        color = white,
-                        fontSize = 64.sp,
-                        lineHeight = 68.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text("Tháng ${info.solar.month}, ${info.solar.year}", color = soft, style = MaterialTheme.typography.titleMedium)
-                if (weatherText != null) {
-                    Box(
-                        Modifier
-                            .padding(top = 6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.22f))
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                    ) { Text(weatherText, color = white, style = MaterialTheme.typography.labelLarge) }
-                }
-            }
-            Box(
-                Modifier
-                    .padding(horizontal = 14.dp)
-                    .width(1.dp)
-                    .height(100.dp)
-                    .background(white.copy(alpha = 0.35f)),
+        if (isTetDay) Fireworks(Modifier.matchParentSize())
+    }
+    Row(
+        Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("${info.dayOfWeekName} · $relative", color = soft, style = MaterialTheme.typography.titleSmall)
+            Text(
+                "${info.solar.day}",
+                color = white,
+                fontSize = 64.sp,
+                lineHeight = 68.sp,
+                fontWeight = FontWeight.Bold,
             )
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                MoonIcon(age, 34.dp, animate = animate)
-                Text(
-                    "${info.lunar.day}",
-                    color = white,
-                    fontSize = 44.sp,
-                    lineHeight = 48.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text("Tháng ${info.lunarMonthName}", color = soft, style = MaterialTheme.typography.titleSmall)
-                Text("Năm ${info.yearCanChi}", color = soft, style = MaterialTheme.typography.bodySmall)
+            Text("Tháng ${info.solar.month}, ${info.solar.year}", color = soft, style = MaterialTheme.typography.titleMedium)
+            if (weatherText != null) {
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.22f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) { Text(weatherText, color = white, style = MaterialTheme.typography.labelLarge) }
             }
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 14.dp)
+                .width(1.dp)
+                .height(100.dp)
+                .background(white.copy(alpha = 0.35f)),
+        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            MoonIcon(age, 34.dp, animate = animate)
+            Text(
+                "${info.lunar.day}",
+                color = white,
+                fontSize = 44.sp,
+                lineHeight = 48.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text("Tháng ${info.lunarMonthName}", color = soft, style = MaterialTheme.typography.titleSmall)
+            Text("Năm ${info.yearCanChi}", color = soft, style = MaterialTheme.typography.bodySmall)
         }
     }
+    Text(
+        "‹ vuốt để đổi ngày ›",
+        color = soft.copy(alpha = 0.6f),
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+    )
 }
 
 @Composable

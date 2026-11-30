@@ -59,6 +59,8 @@ import vn.widgetlich.lunar.DayInfo
 import vn.widgetlich.lunar.DayRating
 import vn.widgetlich.app.data.AppSettings
 import vn.widgetlich.app.data.WeatherData
+import vn.widgetlich.app.ui.tet.TetBanner
+import vn.widgetlich.app.ui.tet.isTetActive
 
 private const val BASE_YEAR = 1900
 private const val MONTH_COUNT = 201 * 12 // 1900 .. 2100
@@ -95,12 +97,15 @@ fun CalendarScreen(
     }
 
     val ym = yearMonthOf(pagerState.currentPage)
+    val todayInfo = remember(today) { today.toDayInfo() }
+    val tetActive = isTetActive(settings, todayInfo)
 
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        if (tetActive) TetBanner(todayInfo, settings.animations)
         MonthHeader(
             ym = ym,
             showToday = selected != today || pagerState.currentPage != pageOf(today),
@@ -137,28 +142,22 @@ fun CalendarScreen(
                 onSelect = onSelect,
             )
         }
-        AnimatedContent(
-            targetState = selected,
-            transitionSpec = {
-                val forward = targetState.isAfter(initialState)
-                (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
-                    (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
-            },
-            label = "detail",
-        ) { date ->
-            val info = remember(date) { date.toDayInfo() }
-            DayDetail(
-                info = info,
-                today = today,
-                events = events.filter { it.matches(info) },
-                birthYear = settings.birthYear,
-                note = notes[date.toEpochDay()],
-                weather = weather,
-                animate = settings.animations,
-                onSaveNote = { onSaveNote(date.toEpochDay(), it) },
-                onAddEvent = { onAddEvent(date) },
-            )
-        }
+        val info = remember(selected) { selected.toDayInfo() }
+        DayDetail(
+            info = info,
+            today = today,
+            events = events.filter { it.matches(info) },
+            birthYear = settings.birthYear,
+            note = notes[selected.toEpochDay()],
+            weather = weather,
+            animate = settings.animations,
+            skyHero = settings.skyHero,
+            tetActive = tetActive,
+            onSaveNote = { onSaveNote(selected.toEpochDay(), it) },
+            onAddEvent = { onAddEvent(selected) },
+            onPrevDay = { onSelect(selected.minusDays(1)) },
+            onNextDay = { onSelect(selected.plusDays(1)) },
+        )
         Spacer(Modifier.height(24.dp))
     }
 }

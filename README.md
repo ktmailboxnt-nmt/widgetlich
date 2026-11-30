@@ -24,6 +24,11 @@ App lịch âm – dương cho Android, giao diện Material 3 hiện đại, k�
 - Sao lưu / khôi phục ra file (chọn Google Drive được), xuất file .ics sang Google Calendar.
 
 **Giao diện & widget**
+- **Bầu trời theo giờ**: thẻ hôm nay đổi màu theo bình minh, ban ngày (mặt trời, mây trôi), hoàng hôn, đêm sao.
+- **Lật trang như lịch bloc**: vuốt thẻ ngày sang trái/phải, tờ lịch lật lên quanh mép trên.
+- **Lịch để bàn**: đồng hồ to toàn màn hình, giữ màn hình sáng; có thể đặt làm trình bảo vệ màn hình khi sạc pin.
+- **Chủ đề Tết** (tự bật 23 tháng Chạp – Rằm tháng Giêng): câu đối, bao lì xì rơi, hái lộc đầu năm, nhạc xuân ngũ cung tự sáng tác.
+- **Widget Ảnh & lịch**: ảnh của bạn làm nền, kèm đồng hồ và ngày âm.
 - 6 bộ màu + màu theo hình nền (Android 12+), chế độ sáng / tối.
 - 7 widget: **Đồng hồ lịch** (đồng hồ chạy trực tiếp + thời tiết), **Lịch xoay vòng** (tự lật 5 thẻ có hiệu ứng), Lịch hôm nay, Ngày gọn, Lịch tuần, Lịch tháng, Đếm ngược. Nền widget: màu / kính mờ / trong suốt.
 

@@ -6,11 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDate
 import vn.widgetlich.app.MainActivity
 import vn.widgetlich.app.R
 import vn.widgetlich.app.data.EventRepository
+import vn.widgetlich.app.data.PhotoStore
 import vn.widgetlich.app.data.WeatherRepository
 import vn.widgetlich.app.data.daysBetween
 import vn.widgetlich.app.data.nextTet
@@ -125,6 +127,35 @@ class FlipWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.p5_big, info.proverb)
             views.setTextViewText(R.id.p5_sub, "")
 
+            views.setOnClickPendingIntent(R.id.root, openAppIntent(context))
+            return views
+        }
+    }
+}
+
+/** Widget "Ảnh & lịch": ảnh của người dùng làm nền, đồng hồ chạy trực tiếp và ngày âm. */
+class PhotoWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val views = build(context)
+        ids.forEach { manager.updateAppWidget(it, views) }
+    }
+
+    companion object {
+        fun updateAll(context: Context) = updateProvider(context, PhotoWidgetProvider::class.java, ::build)
+
+        fun build(context: Context): RemoteViews {
+            val info = LocalDate.now().toDayInfo()
+            val views = RemoteViews(context.packageName, R.layout.widget_photo)
+            val photo = runCatching { PhotoStore.load(context) }.getOrNull()
+            if (photo != null) {
+                views.setImageViewBitmap(R.id.photo, photo)
+                views.setViewVisibility(R.id.hint, View.GONE)
+            } else {
+                views.setImageViewResource(R.id.photo, widgetLook(context).background)
+                views.setViewVisibility(R.id.hint, View.VISIBLE)
+            }
+            views.setTextViewText(R.id.date, "${info.dayOfWeekName}, ${info.solar.day}/${info.solar.month}/${info.solar.year}")
+            views.setTextViewText(R.id.lunar, "${info.moonPhase.emoji} ${info.lunarShort} âm · ${info.yearCanChi}")
             views.setOnClickPendingIntent(R.id.root, openAppIntent(context))
             return views
         }

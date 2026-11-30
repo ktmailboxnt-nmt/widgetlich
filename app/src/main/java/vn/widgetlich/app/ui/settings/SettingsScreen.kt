@@ -10,7 +10,9 @@ import android.location.LocationManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +71,9 @@ import vn.widgetlich.app.data.CITIES
 import vn.widgetlich.app.data.DarkMode
 import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.data.EventType
+import vn.widgetlich.app.data.PhotoStore
+import vn.widgetlich.app.data.TetMode
+import vn.widgetlich.app.desk.DeskClockActivity
 import vn.widgetlich.app.data.WeatherRepository
 import vn.widgetlich.app.data.WidgetStyle
 import vn.widgetlich.app.ui.components.SectionCard
@@ -104,6 +109,18 @@ fun SettingsScreen(
         scope.launch { updateAllWidgets(context) }
     }
     var showCities by remember { mutableStateOf(false) }
+    var hasPhoto by remember { mutableStateOf(PhotoStore.hasPhoto(context)) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { PhotoStore.save(context, uri) }
+                .onSuccess {
+                    hasPhoto = true
+                    scope.launch { updateAllWidgets(context) }
+                    toast(context, "Đã đặt ảnh. Thêm widget \"Ảnh & lịch\" ra màn hình chính.")
+                }
+                .onFailure { toast(context, "Không đọc được ảnh") }
+        }
+    }
     var showImportCode by remember { mutableStateOf(false) }
 
     fun useGps() {
@@ -183,9 +200,27 @@ fun SettingsScreen(
                     ) { Text(mode.label) }
                 }
             }
-            SwitchRow("Hiệu ứng động", "Hoa đào, lá rơi, tuyết theo mùa; pháo hoa ngày Tết", settings.animations) { on ->
+            SwitchRow("Hiệu ứng động", "Hoa đào, lá rơi, tuyết theo mùa; pháo hoa ngày Tết; lật trang lịch", settings.animations) { on ->
                 change { it.copy(animations = on) }
             }
+            SwitchRow("Bầu trời theo giờ", "Thẻ hôm nay đổi màu theo bình minh, ban ngày, hoàng hôn, đêm sao", settings.skyHero) { on ->
+                change { it.copy(skyHero = on) }
+            }
+            Text("Chủ đề Tết (câu đối, lì xì, nhạc xuân)", style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                TetMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = settings.tetMode == mode,
+                        onClick = { change { it.copy(tetMode = mode) } },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = TetMode.entries.size),
+                    ) { Text(mode.label) }
+                }
+            }
+            Text(
+                "Tự động bật từ 23 tháng Chạp đến Rằm tháng Giêng.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SectionCard(title = "Widget") {
@@ -199,12 +234,43 @@ fun SettingsScreen(
                     ) { Text(style.label) }
                 }
             }
+            Text("Ảnh cho widget \"Ảnh & lịch\"", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text(if (hasPhoto) "🖼️ Đổi ảnh" else "🖼️ Chọn ảnh") }
+                if (hasPhoto) {
+                    TextButton(onClick = {
+                        PhotoStore.clear(context)
+                        hasPhoto = false
+                        scope.launch { updateAllWidgets(context) }
+                    }) { Text("Xoá ảnh") }
+                }
+            }
             Text(
-                "Nhấn giữ màn hình chính → Tiện ích (Widgets) → Lịch Việt. Có 7 widget: Đồng hồ lịch (động), " +
-                    "Lịch xoay vòng (động), Lịch hôm nay, Ngày gọn, Lịch tuần, Lịch tháng, Đếm ngược.",
+                "Nhấn giữ màn hình chính → Tiện ích (Widgets) → Lịch Việt. Có 8 widget: Đồng hồ lịch, " +
+                    "Lịch xoay vòng, Ảnh & lịch, Lịch hôm nay, Ngày gọn, Lịch tuần, Lịch tháng, Đếm ngược.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        SectionCard(title = "🕰️ Lịch để bàn") {
+            Text(
+                "Đồng hồ to trên nền bầu trời theo giờ, ngày âm, trăng, thời tiết. Đặt điện thoại trên bàn như lịch để bàn.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    context.startActivity(Intent(context, DeskClockActivity::class.java))
+                }) { Text("Mở ngay") }
+                OutlinedButton(onClick = {
+                    val opened = runCatching { context.startActivity(Intent(AndroidSettings.ACTION_DREAM_SETTINGS)) }.isSuccess ||
+                        runCatching { context.startActivity(Intent(AndroidSettings.ACTION_DISPLAY_SETTINGS)) }.isSuccess
+                    if (opened) toast(context, "Chọn \"Lịch Việt – Lịch để bàn\" làm trình bảo vệ màn hình, bật khi đang sạc.")
+                }) { Text("Hiện khi sạc pin") }
+            }
         }
 
         SectionCard(title = "Lịch") {

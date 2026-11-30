@@ -8,6 +8,8 @@ import vn.widgetlich.app.ui.theme.Palette
 
 enum class DarkMode(val label: String) { SYSTEM("Theo máy"), LIGHT("Sáng"), DARK("Tối") }
 
+enum class TetMode(val label: String) { AUTO("Tự động"), ON("Luôn bật"), OFF("Tắt") }
+
 enum class WidgetStyle(val label: String) {
     COLOR("Màu"),
     GLASS("Kính mờ"),
@@ -30,6 +32,10 @@ data class AppSettings(
     val weatherCity: String = "",
     val gpsLat: Double = 0.0,
     val gpsLon: Double = 0.0,
+    /** Thẻ hôm nay dùng nền bầu trời đổi theo giờ. */
+    val skyHero: Boolean = true,
+    /** Chủ đề Tết: câu đối, lì xì rơi, nhạc xuân. */
+    val tetMode: TetMode = TetMode.AUTO,
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -51,6 +57,8 @@ class SettingsRepository private constructor(context: Context) {
             .putBoolean(KEY_ANIMATIONS, next.animations)
             .putString(KEY_WEATHER_CITY, next.weatherCity)
             .putString(KEY_GPS, "${next.gpsLat},${next.gpsLon}")
+            .putBoolean(KEY_SKY, next.skyHero)
+            .putString(KEY_TET, next.tetMode.name)
             .apply()
     }
 
@@ -68,6 +76,8 @@ class SettingsRepository private constructor(context: Context) {
             weatherCity = prefs.getString(KEY_WEATHER_CITY, "") ?: "",
             gpsLat = gps.getOrNull(0)?.toDoubleOrNull() ?: 0.0,
             gpsLon = gps.getOrNull(1)?.toDoubleOrNull() ?: 0.0,
+            skyHero = prefs.getBoolean(KEY_SKY, true),
+            tetMode = runCatching { TetMode.valueOf(prefs.getString(KEY_TET, null)!!) }.getOrDefault(TetMode.AUTO),
         )
     }
 
@@ -81,6 +91,8 @@ class SettingsRepository private constructor(context: Context) {
         private const val KEY_ANIMATIONS = "animations"
         private const val KEY_WEATHER_CITY = "weather_city"
         private const val KEY_GPS = "gps"
+        private const val KEY_SKY = "sky_hero"
+        private const val KEY_TET = "tet_mode"
 
         @Volatile
         private var instance: SettingsRepository? = null

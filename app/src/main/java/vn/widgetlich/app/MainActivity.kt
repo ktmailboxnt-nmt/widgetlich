@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import vn.widgetlich.app.data.SettingsRepository
 import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.ui.AppRoot
+import vn.widgetlich.app.ui.tet.TetMusic
 import vn.widgetlich.app.ui.theme.WidgetLichTheme
 
 class MainActivity : ComponentActivity() {
@@ -37,5 +38,10 @@ class MainActivity : ComponentActivity() {
                 AppRoot(repo, settingsRepo, settings)
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) TetMusic.stop()
+        super.onDestroy()
     }
 }

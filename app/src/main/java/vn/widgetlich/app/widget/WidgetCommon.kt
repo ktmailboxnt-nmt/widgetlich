@@ -75,4 +75,5 @@ suspend fun updateAllWidgets(context: Context) {
     runCatching { CountdownWidget().updateAll(app) }
     runCatching { ClockWidgetProvider.updateAll(app) }
     runCatching { FlipWidgetProvider.updateAll(app) }
+    runCatching { PhotoWidgetProvider.updateAll(app) }
 }
