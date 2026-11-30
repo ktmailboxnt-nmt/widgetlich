@@ -8,7 +8,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import android.content.ContentUris
+import android.content.Intent
+import android.provider.CalendarContract
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import vn.widgetlich.app.data.UserEvent
 import vn.widgetlich.app.data.WeatherData
+import vn.widgetlich.app.data.DeviceEvent
 import vn.widgetlich.app.data.weatherIcon
 import vn.widgetlich.app.data.weatherLabel
 import vn.widgetlich.app.ui.components.Fireworks
@@ -81,6 +87,7 @@ fun DayDetail(
     birthYear: Int?,
     note: String?,
     weather: WeatherData?,
+    deviceEvents: List<DeviceEvent>,
     animate: Boolean,
     skyHero: Boolean,
     tetActive: Boolean,
@@ -166,6 +173,8 @@ fun DayDetail(
             InfoRow("Tiết khí", info.solarTermStart?.let { "Bắt đầu $it" } ?: info.solarTerm)
             InfoRow("Mặt trăng", "${info.moonPhase.emoji} ${info.moonPhase.label}")
         }
+
+        if (deviceEvents.isNotEmpty()) DeviceEventsCard(deviceEvents)
 
         AlmanacCard(info, birthYear)
 
@@ -394,5 +403,42 @@ private fun NoteCard(note: String?, onSave: (String) -> Unit) {
                 }) { Text(if (note.isNullOrBlank()) "Huỷ" else "Xoá") }
             },
         )
+    }
+}
+
+@Composable
+private fun DeviceEventsCard(events: List<DeviceEvent>) {
+    val context = LocalContext.current
+    SectionCard(title = "📅 Google Lịch") {
+        events.forEach { e ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.eventId)
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(e.color)),
+                )
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(e.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOf(e.timeLabel(), e.location, e.calendarName).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }

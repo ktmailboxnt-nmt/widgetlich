@@ -36,6 +36,10 @@ data class AppSettings(
     val skyHero: Boolean = true,
     /** Chủ đề Tết: câu đối, lì xì rơi, nhạc xuân. */
     val tetMode: TetMode = TetMode.AUTO,
+    /** Hiện sự kiện từ lịch trên máy (Google Lịch...). */
+    val deviceCalendar: Boolean = false,
+    /** Các lịch trên máy bị ẩn. */
+    val hiddenCalendars: Set<Long> = emptySet(),
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -59,6 +63,8 @@ class SettingsRepository private constructor(context: Context) {
             .putString(KEY_GPS, "${next.gpsLat},${next.gpsLon}")
             .putBoolean(KEY_SKY, next.skyHero)
             .putString(KEY_TET, next.tetMode.name)
+            .putBoolean(KEY_DEVICE_CAL, next.deviceCalendar)
+            .putString(KEY_HIDDEN_CALS, next.hiddenCalendars.joinToString(","))
             .apply()
     }
 
@@ -78,6 +84,8 @@ class SettingsRepository private constructor(context: Context) {
             gpsLon = gps.getOrNull(1)?.toDoubleOrNull() ?: 0.0,
             skyHero = prefs.getBoolean(KEY_SKY, true),
             tetMode = runCatching { TetMode.valueOf(prefs.getString(KEY_TET, null)!!) }.getOrDefault(TetMode.AUTO),
+            deviceCalendar = prefs.getBoolean(KEY_DEVICE_CAL, false),
+            hiddenCalendars = prefs.getString(KEY_HIDDEN_CALS, "")!!.split(",").mapNotNull { it.toLongOrNull() }.toSet(),
         )
     }
 
@@ -93,6 +101,8 @@ class SettingsRepository private constructor(context: Context) {
         private const val KEY_GPS = "gps"
         private const val KEY_SKY = "sky_hero"
         private const val KEY_TET = "tet_mode"
+        private const val KEY_DEVICE_CAL = "device_calendar"
+        private const val KEY_HIDDEN_CALS = "hidden_calendars"
 
         @Volatile
         private var instance: SettingsRepository? = null

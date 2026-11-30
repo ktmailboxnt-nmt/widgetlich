@@ -21,7 +21,8 @@ App lịch âm – dương cho Android, giao diện Material 3 hiện đại, k�
 - Lặp hằng năm / hằng tháng / một lần, theo âm hoặc dương lịch; nhắc đúng giờ, trước 1–7 ngày.
 - Ngày giỗ dòng họ: quan hệ, năm mất, tự tính giỗ lần thứ mấy; chia sẻ mã cho người thân (Zalo, Messenger…).
 - Nhắc mùng 1, Rằm; đếm ngược Tết; ngày lễ Việt Nam.
-- Sao lưu / khôi phục ra file (chọn Google Drive được), xuất file .ics sang Google Calendar.
+- **Đồng bộ Google Lịch 2 chiều**: hiện sự kiện Google Lịch trên lịch âm (đọc lịch trên máy, không cần đăng nhập thêm); ghi ngày giỗ / sự kiện âm lịch đã đổi sang dương vào Google Lịch.
+- Sao lưu / khôi phục ra file (chọn Google Drive được), xuất file .ics.
 
 **Giao diện & widget**
 - **Bầu trời theo giờ**: thẻ hôm nay đổi màu theo bình minh, ban ngày (mặt trời, mây trôi), hoàng hôn, đêm sao.

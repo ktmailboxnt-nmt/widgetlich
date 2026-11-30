@@ -59,6 +59,7 @@ import vn.widgetlich.lunar.DayInfo
 import vn.widgetlich.lunar.DayRating
 import vn.widgetlich.app.data.AppSettings
 import vn.widgetlich.app.data.WeatherData
+import vn.widgetlich.app.data.DeviceEvent
 import vn.widgetlich.app.ui.tet.TetBanner
 import vn.widgetlich.app.ui.tet.isTetActive
 
@@ -83,6 +84,7 @@ fun CalendarScreen(
     events: List<UserEvent>,
     notes: Map<Long, String>,
     weather: WeatherData?,
+    deviceEvents: Map<LocalDate, List<DeviceEvent>>,
     settings: AppSettings,
     onSaveNote: (Long, String) -> Unit,
     onAddEvent: (LocalDate) -> Unit,
@@ -138,6 +140,7 @@ fun CalendarScreen(
                 showGoodDays = settings.showGoodDays,
                 sundayFirst = settings.sundayFirst,
                 notes = notes,
+                deviceEvents = deviceEvents,
                 animate = settings.animations,
                 onSelect = onSelect,
             )
@@ -150,6 +153,7 @@ fun CalendarScreen(
             birthYear = settings.birthYear,
             note = notes[selected.toEpochDay()],
             weather = weather,
+            deviceEvents = deviceEvents[selected].orEmpty(),
             animate = settings.animations,
             skyHero = settings.skyHero,
             tetActive = tetActive,
@@ -236,6 +240,7 @@ private fun MonthGrid(
     showGoodDays: Boolean,
     sundayFirst: Boolean,
     notes: Map<Long, String>,
+    deviceEvents: Map<LocalDate, List<DeviceEvent>>,
     animate: Boolean,
     onSelect: (LocalDate) -> Unit,
 ) {
@@ -261,6 +266,7 @@ private fun MonthGrid(
                         hasEvent = events.any { it.matches(info) },
                         isGoodDay = showGoodDays && info.rating == DayRating.GOOD,
                         hasNote = notes.containsKey(date.toEpochDay()),
+                        deviceColor = deviceEvents[date]?.firstOrNull()?.color,
                         animate = animate,
                         onClick = { onSelect(date) },
                         modifier = Modifier.weight(1f),
@@ -281,6 +287,7 @@ private fun DayCell(
     hasEvent: Boolean,
     isGoodDay: Boolean,
     hasNote: Boolean,
+    deviceColor: Int?,
     animate: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -360,6 +367,7 @@ private fun DayCell(
                 }
                 if (hasEvent) Dot(AppColors.Gold.copy(alpha = dotAlpha))
                 if (isGoodDay) Dot((if (isToday) cs.onPrimary else AppColors.lucky()).copy(alpha = dotAlpha))
+                if (deviceColor != null) Dot((if (isToday) cs.onPrimary else Color(deviceColor)).copy(alpha = dotAlpha))
                 if (hasNote) Dot((if (isToday) cs.onPrimary else cs.tertiary).copy(alpha = dotAlpha))
             }
         }

@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +72,7 @@ import vn.widgetlich.app.data.AppSettings
 import vn.widgetlich.app.data.Backup
 import vn.widgetlich.app.data.CITIES
 import vn.widgetlich.app.data.DarkMode
+import vn.widgetlich.app.data.DeviceCalendarRepository
 import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.data.EventType
 import vn.widgetlich.app.data.PhotoStore
@@ -109,6 +113,28 @@ fun SettingsScreen(
         scope.launch { updateAllWidgets(context) }
     }
     var showCities by remember { mutableStateOf(false) }
+    val deviceRepo = remember { DeviceCalendarRepository.get(context) }
+    val calendars by deviceRepo.calendars.collectAsState()
+    var showExport by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val readCalendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            change { it.copy(deviceCalendar = true) }
+            scope.launch { deviceRepo.refresh() }
+        } else {
+            toast(context, "Cần quyền đọc lịch để hiện sự kiện Google Lịch")
+        }
+    }
+    val writeCalendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) {
+            scope.launch {
+                deviceRepo.refresh()
+                showExport = true
+            }
+        } else {
+            toast(context, "Cần quyền ghi lịch để thêm sự kiện vào Google Lịch")
+        }
+    }
     var hasPhoto by remember { mutableStateOf(PhotoStore.hasPhoto(context)) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
@@ -282,6 +308,73 @@ fun SettingsScreen(
             }
         }
 
+        SectionCard(title = "📅 Google Lịch") {
+            Text(
+                "Đọc trực tiếp lịch trên điện thoại, nơi app Google Lịch đã đồng bộ sẵn sự kiện của tài khoản Google. " +
+                    "Không cần đăng nhập thêm.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SwitchRow("Hiện sự kiện Google Lịch", "Chấm màu trên lịch tháng, danh sách trong chi tiết ngày", settings.deviceCalendar) { on ->
+                if (on && !deviceRepo.canRead()) {
+                    readCalendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                } else {
+                    change { it.copy(deviceCalendar = on) }
+                    scope.launch { deviceRepo.refresh() }
+                }
+            }
+            if (settings.deviceCalendar && calendars.isNotEmpty()) {
+                Text("Chọn lịch muốn hiện", style = MaterialTheme.typography.titleSmall)
+                calendars.forEach { cal ->
+                    val visible = cal.id !in settings.hiddenCalendars
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                change {
+                                    it.copy(
+                                        hiddenCalendars = if (visible) it.hiddenCalendars + cal.id else it.hiddenCalendars - cal.id,
+                                    )
+                                }
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = visible, onCheckedChange = null)
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(Color(cal.color)))
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                            Text(cal.name, style = MaterialTheme.typography.bodyLarge)
+                            if (cal.account.isNotBlank() && cal.account != cal.name) {
+                                Text(cal.account, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            Text("Chiều ngược lại", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Ghi ngày giỗ, sinh nhật âm lịch… (đã đổi sang ngày dương, 3 năm tới) vào Google Lịch để xem trên máy tính, " +
+                    "chia sẻ lịch với gia đình. Bấm lại để cập nhật — bản cũ do app tạo sẽ được thay thế, không bị trùng.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(
+                enabled = !exporting,
+                onClick = {
+                    if (repo.events.value.isEmpty()) {
+                        toast(context, "Chưa có sự kiện nào để ghi")
+                    } else if (deviceRepo.canRead() && deviceRepo.canWrite()) {
+                        scope.launch {
+                            deviceRepo.refresh()
+                            showExport = true
+                        }
+                    } else {
+                        writeCalendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                    }
+                },
+            ) { Text(if (exporting) "Đang ghi…" else "📤 Ghi sự kiện vào Google Lịch") }
+        }
+
         SectionCard(title = "Thời tiết") {
             val place = when (settings.weatherCity) {
                 "" -> "Đang tắt"
@@ -381,6 +474,50 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    if (showExport) {
+        val writable = calendars.filter { it.writable }
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text("Ghi vào lịch nào?") },
+            text = {
+                if (writable.isEmpty()) {
+                    Text("Không tìm thấy lịch có thể ghi. Hãy mở app Google Lịch và đăng nhập tài khoản Google trước.")
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        items(writable) { cal ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showExport = false
+                                        exporting = true
+                                        scope.launch {
+                                            runCatching { deviceRepo.exportToCalendar(cal.id, repo.events.value) }
+                                                .onSuccess { n ->
+                                                    toast(context, "Đã ghi $n sự kiện vào \"${cal.name}\". Google Lịch sẽ tự đồng bộ.")
+                                                    deviceRepo.refresh()
+                                                }
+                                                .onFailure { toast(context, "Không ghi được: ${it.message}") }
+                                            exporting = false
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(12.dp).clip(CircleShape).background(Color(cal.color)))
+                                Column(Modifier.padding(start = 10.dp)) {
+                                    Text(cal.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(cal.account, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showExport = false }) { Text("Huỷ") } },
         )
     }
 

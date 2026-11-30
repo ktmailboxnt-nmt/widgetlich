@@ -20,7 +20,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import vn.widgetlich.app.data.DeviceCalendarRepository
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +78,19 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
 
     LaunchedEffect(settings.weatherCity, settings.gpsLat, settings.gpsLon) {
         weatherRepo.refresh(force = false)
+    }
+
+    // Sự kiện Google Lịch (lịch trên máy): tải lại khi đổi cài đặt và mỗi lần mở lại app.
+    val deviceRepo = remember { DeviceCalendarRepository.get(context) }
+    val deviceEvents by deviceRepo.events.collectAsState()
+    LaunchedEffect(settings.deviceCalendar, settings.hiddenCalendars) { deviceRepo.refresh() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) scope.launch { deviceRepo.refresh() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     var showEditor by remember { mutableStateOf(false) }
@@ -128,6 +146,7 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
                         events = events,
                         notes = notes,
                         weather = weather,
+                        deviceEvents = deviceEvents,
                         settings = settings,
                         onSaveNote = { day, text -> repo.setNote(day, text) },
                         onAddEvent = { openEditor(it, null) },
