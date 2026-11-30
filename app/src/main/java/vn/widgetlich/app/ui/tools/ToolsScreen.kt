@@ -16,6 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -48,30 +58,81 @@ import vn.widgetlich.lunar.CanChi
 import vn.widgetlich.lunar.DayInfo
 import vn.widgetlich.lunar.Purpose
 
-/** Tab "Xem ngày": chọn ngày tốt và đổi ngày âm dương. */
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class Tool(val title: String, val emoji: String, val subtitle: String) {
+    GOOD_DAY("Chọn ngày tốt", "✨", "Cưới hỏi, khai trương, xuất hành…"),
+    CONVERT("Đổi âm – dương", "🔄", "Đổi ngày qua lại, có tháng nhuận"),
+    COUPLE("Xem tuổi vợ chồng", "💑", "Mệnh, Can, Chi hợp hay khắc"),
+    BUSINESS("Hợp tác làm ăn", "🤝", "Xem tuổi đối tác"),
+    HOUSE("Tuổi làm nhà", "🏠", "Kim Lâu, Hoang Ốc, Tam Tai"),
+    COMPASS("La bàn phong thủy", "🧭", "Hướng Hỷ thần, Tài thần hôm nay"),
+}
+
+/** Tab "Tiện ích": danh sách công cụ xem ngày, xem tuổi, la bàn... */
 @Composable
 fun ToolsScreen(settings: AppSettings, onOpenDate: (LocalDate) -> Unit) {
-    var mode by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        ) {
-            listOf("Chọn ngày tốt", "Đổi âm – dương").forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = mode == index,
-                    onClick = { mode = index },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
-                ) { Text(label) }
+    var current by rememberSaveable { mutableStateOf<Tool?>(null) }
+    BackHandler(enabled = current != null) { current = null }
+    val tool = current
+    if (tool == null) {
+        ToolMenu(onPick = { current = it })
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { current = null }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                }
+                Text("${tool.emoji} ${tool.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Box(Modifier.weight(1f)) {
+                when (tool) {
+                    Tool.GOOD_DAY -> GoodDayFinder(settings, onOpenDate)
+                    Tool.CONVERT -> ConverterScreen(onOpenInCalendar = onOpenDate)
+                    Tool.COUPLE -> CompatibilityScreen(settings, business = false)
+                    Tool.BUSINESS -> CompatibilityScreen(settings, business = true)
+                    Tool.HOUSE -> HouseScreen(settings)
+                    Tool.COMPASS -> CompassScreen()
+                }
             }
         }
-        Box(Modifier.weight(1f)) {
-            if (mode == 0) {
-                GoodDayFinder(settings, onOpenDate)
-            } else {
-                ConverterScreen(onOpenInCalendar = onOpenDate)
+    }
+}
+
+@Composable
+private fun ToolMenu(onPick: (Tool) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(span = { GridItemSpan(2) }) {
+            Text("Tiện ích", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        gridItems(Tool.entries) { tool ->
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(cs.surfaceContainer)
+                    .clickable { onPick(tool) }
+                    .padding(16.dp)
+                    .heightIn(min = 120.dp),
+            ) {
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(AppColors.heroGradient),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tool.emoji, fontSize = 24.sp) }
+                Text(
+                    tool.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(tool.subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
     }

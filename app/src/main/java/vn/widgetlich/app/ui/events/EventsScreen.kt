@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import vn.widgetlich.app.data.EventRepository
+import vn.widgetlich.app.data.EventType
+import vn.widgetlich.app.work.DailyWorker
 import vn.widgetlich.app.data.UserEvent
 import vn.widgetlich.app.data.daysBetween
 import vn.widgetlich.app.data.nextTet
@@ -60,12 +62,21 @@ fun EventsScreen(
     repo: EventRepository,
     events: List<UserEvent>,
     onOpenDate: (LocalDate) -> Unit,
+    onEdit: (UserEvent) -> Unit,
+    onAddGio: () -> Unit,
 ) {
     val today = remember { LocalDate.now() }
     val lunarReminder by repo.lunarReminder.collectAsState()
     val holidays = remember(today) { upcomingHolidays(today, 366).take(20) }
     val sorted = remember(events, today) {
-        events.map { it to it.nextOccurrence(today) }.sortedBy { it.second }
+        events.filter { it.type != EventType.GIO }
+            .map { it to it.nextOccurrence(today) }
+            .sortedWith(compareBy(nullsLast()) { it.second })
+    }
+    val family = remember(events, today) {
+        events.filter { it.type == EventType.GIO }
+            .map { it to it.nextOccurrence(today) }
+            .sortedWith(compareBy(nullsLast()) { it.second })
     }
     var pendingDelete by remember { mutableStateOf<UserEvent?>(null) }
     val context = LocalContext.current
@@ -85,12 +96,31 @@ fun EventsScreen(
                 onChange = repo::setLunarReminder,
             )
         }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SectionTitle("🕯️ Ngày giỗ dòng họ") }
+                TextButton(onClick = onAddGio) { Text("+ Thêm giỗ") }
+            }
+        }
+        if (family.isEmpty()) {
+            item {
+                Text(
+                    "Lưu ngày giỗ ông bà, tổ tiên theo âm lịch: app tự đổi sang dương lịch mỗi năm, " +
+                        "tính giỗ lần thứ mấy và nhắc trước để chuẩn bị. Có thể chia sẻ cho cả nhà trong Cài đặt.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+        items(family, key = { "g" + it.first.id }) { (event, next) ->
+            EventRow(event, next, today, onClick = { onEdit(event) }, onOpen = { next?.let(onOpenDate) }, onDelete = { pendingDelete = event })
+        }
         item { SectionTitle("Sự kiện của bạn") }
         if (sorted.isEmpty()) {
             item {
                 Text(
-                    "Chưa có sự kiện nào. Bấm \"Thêm\" để lưu ngày giỗ, sinh nhật âm lịch… " +
-                        "App sẽ tự đổi sang ngày dương mỗi năm và nhắc bạn.",
+                    "Chưa có sự kiện nào. Bấm \"Thêm\" để lưu sinh nhật âm lịch, ngày cúng hằng tháng, lịch hẹn…",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -98,7 +128,7 @@ fun EventsScreen(
             }
         }
         items(sorted, key = { it.first.id }) { (event, next) ->
-            EventRow(event, next, today, onClick = { onOpenDate(next) }, onDelete = { pendingDelete = event })
+            EventRow(event, next, today, onClick = { onEdit(event) }, onOpen = { next?.let(onOpenDate) }, onDelete = { pendingDelete = event })
         }
         item { SectionTitle("Ngày lễ sắp tới") }
         items(holidays) { (date, holiday) ->
@@ -115,6 +145,7 @@ fun EventsScreen(
                 TextButton(onClick = {
                     repo.remove(event.id)
                     pendingDelete = null
+                    DailyWorker.runNow(context)
                     scope.launch { updateAllWidgets(context) }
                 }) { Text("Xoá") }
             },
@@ -203,9 +234,10 @@ private fun DateBadge(date: LocalDate, container: Color, content: Color) {
 @Composable
 private fun EventRow(
     event: UserEvent,
-    next: LocalDate,
+    next: LocalDate?,
     today: LocalDate,
     onClick: () -> Unit,
+    onOpen: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -215,14 +247,30 @@ private fun EventRow(
         modifier = Modifier.clickable(onClick = onClick),
     ) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            DateBadge(next, cs.secondaryContainer, cs.onSecondaryContainer)
+            if (next != null) {
+                Box(Modifier.clickable(onClick = onOpen)) { DateBadge(next, cs.secondaryContainer, cs.onSecondaryContainer) }
+            } else {
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) { Text("✓", color = cs.onSurfaceVariant) }
+            }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("${event.type.emoji} ${event.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${event.dateLabel} · ${relativeText(today, next)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
+                val extra = buildString {
+                    if (event.relation.isNotBlank()) append(event.relation).append(" · ")
+                    append(event.dateLabel)
+                }
+                Text(extra, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                val status = when {
+                    next == null -> "Đã qua"
+                    else -> buildString {
+                        append(relativeText(today, next))
+                        event.anniversaryNumber(next)?.let { append(" · giỗ lần thứ ").append(it) }
+                        append(" · nhắc ").append(event.timeLabel)
+                    }
+                }
+                Text(status, style = MaterialTheme.typography.labelMedium, color = cs.primary)
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = "Xoá", tint = cs.onSurfaceVariant)

@@ -74,6 +74,12 @@ fun AlmanacCard(info: DayInfo, birthYear: Int?) {
             Text("✅ Nên: ${truc.good}", style = MaterialTheme.typography.bodyMedium)
             Text("⛔ Kỵ: ${truc.bad}", style = MaterialTheme.typography.bodyMedium)
         }
+        val mansion = info.mansion
+        InfoRow(
+            "Sao (Nhị thập bát tú)",
+            "${mansion.fullName} · ${if (mansion.isGood) "tốt" else "xấu"}",
+            valueColor = if (mansion.isGood) good else warn,
+        )
         if (bad.isNotEmpty()) {
             InfoRow("Ngày kỵ", bad.joinToString(", "), valueColor = warn)
         }

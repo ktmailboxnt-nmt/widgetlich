@@ -4,18 +4,28 @@ App lịch âm – dương cho Android, giao diện Material 3 hiện đại, k�
 
 ## Tính năng
 
-- **Lịch tháng hai lớp**: ngày dương và ngày âm trong cùng một ô; mùng 1 và Rằm được tô đỏ; vuốt ngang để chuyển tháng.
-- **Chi tiết ngày**: Can Chi ngày, tháng, năm; ngày hoàng đạo hoặc hắc đạo (12 trực thần); tiết khí; pha mặt trăng; giờ hoàng đạo.
-- **Đổi ngày âm ↔ dương**, có hỗ trợ tháng nhuận (từ năm 1900 đến 2100).
-- **Ngày lễ Việt Nam**: lễ dương và lễ âm; ngày nghỉ lễ chính thức được đánh dấu.
-- **Đếm ngược đến Tết**.
-- **Sự kiện cá nhân lặp lại theo lịch âm**: ngày giỗ, sinh nhật âm… App tự đổi sang ngày dương mỗi năm.
-- **Thông báo nhắc**: nhắc đúng ngày hoặc trước 1, 3, 7 ngày. Có tuỳ chọn nhắc mùng 1 và Rằm (cả hôm trước để chuẩn bị).
-- **Xem ngày tốt xấu**: 12 Trực (việc nên làm và nên kỵ), ngày kỵ (Tam nương, Nguyệt kỵ, Dương công kỵ), ngũ hành nạp âm, hướng Hỷ thần và Tài thần, tuổi xung hợp, giờ hắc đạo, chấm đánh giá ngày tốt trên lịch.
-- **Chọn ngày tốt** theo việc (cưới hỏi, khai trương, xuất hành, động thổ, nhập trạch, ký kết); có thể loại ngày xung tuổi theo năm sinh.
-- **5 widget màn hình chính**: Lịch hôm nay (3×2), Ngày gọn (2×2), Lịch tuần (4×1), Lịch tháng (4×4), Đếm ngược Tết hoặc sự kiện (2×2).
-- **Chọn màu giao diện**: Đỏ Tết, Xanh ngọc, Xanh biển, Tím, Hồng đào, Vàng kim, hoặc theo hình nền (Android 12+). Widget đổi màu theo. Có chế độ Sáng / Tối / Theo máy.
-- Chạy **hoàn toàn offline**.
+**Lịch**
+- Lịch tháng hai lớp (dương + âm), vuốt chuyển tháng, chọn tuần bắt đầu Thứ Hai hoặc Chủ nhật.
+- Chi tiết ngày: Can Chi, tiết khí, pha trăng vẽ theo đúng pha, giờ hoàng đạo / hắc đạo.
+- **Xem ngày tốt xấu**: 12 Trực, Nhị thập bát tú (28 sao), ngày kỵ, ngũ hành nạp âm, hướng Hỷ thần / Tài thần, tuổi xung hợp, cảnh báo ngày xung tuổi.
+- Ghi chú / nhật ký theo ngày, thời tiết 10 ngày (Open-Meteo), lời hay ý đẹp mỗi ngày.
+- Hiệu ứng động theo mùa: hoa đào / mai rơi (xuân, Tết), đom đóm (hạ), lá rơi (thu), tuyết (đông), pháo hoa ngày Tết.
+
+**Tiện ích**
+- Chọn ngày tốt theo việc (cưới hỏi, khai trương, xuất hành, động thổ, nhập trạch, ký kết).
+- Đổi ngày âm ↔ dương (1900–2100, có tháng nhuận).
+- Xem tuổi vợ chồng, hợp tác làm ăn; tuổi làm nhà (Kim Lâu, Hoang Ốc, Tam Tai).
+- La bàn phong thủy chỉ hướng Hỷ thần, Tài thần hôm nay.
+
+**Sự kiện**
+- Lặp hằng năm / hằng tháng / một lần, theo âm hoặc dương lịch; nhắc đúng giờ, trước 1–7 ngày.
+- Ngày giỗ dòng họ: quan hệ, năm mất, tự tính giỗ lần thứ mấy; chia sẻ mã cho người thân (Zalo, Messenger…).
+- Nhắc mùng 1, Rằm; đếm ngược Tết; ngày lễ Việt Nam.
+- Sao lưu / khôi phục ra file (chọn Google Drive được), xuất file .ics sang Google Calendar.
+
+**Giao diện & widget**
+- 6 bộ màu + màu theo hình nền (Android 12+), chế độ sáng / tối.
+- 7 widget: **Đồng hồ lịch** (đồng hồ chạy trực tiếp + thời tiết), **Lịch xoay vòng** (tự lật 5 thẻ có hiệu ứng), Lịch hôm nay, Ngày gọn, Lịch tuần, Lịch tháng, Đếm ngược. Nền widget: màu / kính mờ / trong suốt.
 
 Lịch âm được tính bằng thuật toán thiên văn của Hồ Ngọc Đức theo múi giờ UTC+7. Vì vậy lịch ra đúng theo Việt Nam: ví dụ Tết 1985 và Tết 2030 ở Việt Nam khác ngày với Trung Quốc.
 

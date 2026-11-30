@@ -10,5 +10,9 @@
     <string name="widget_week_description">7 ngày trong tuần kèm ngày âm</string>
     <string name="widget_countdown_name">Đếm ngược</string>
     <string name="widget_countdown_description">Đếm ngược đến Tết hoặc sự kiện gần nhất</string>
+    <string name="widget_clock_name">Đồng hồ lịch</string>
+    <string name="widget_clock_description">Đồng hồ chạy trực tiếp kèm ngày âm và thời tiết</string>
+    <string name="widget_flip_name">Lịch xoay vòng</string>
+    <string name="widget_flip_description">Tự lật: ngày âm, giờ hoàng đạo, ngày tốt xấu, đếm ngược, lời hay</string>
     <string name="notification_channel">Nhắc sự kiện</string>
 </resources>

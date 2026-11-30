@@ -28,7 +28,6 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import java.time.LocalDate
 import vn.widgetlich.app.MainActivity
-import vn.widgetlich.app.ui.theme.Palette
 import vn.widgetlich.app.data.toDayInfo
 import vn.widgetlich.lunar.DayInfo
 
@@ -36,8 +35,8 @@ import vn.widgetlich.lunar.DayInfo
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val info = LocalDate.now().toDayInfo()
-        val palette = widgetPalette(context)
-        provideContent { TodayContent(info, palette) }
+        val look = widgetLook(context)
+        provideContent { TodayContent(info, look) }
     }
 }
 
@@ -46,13 +45,13 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun TodayContent(info: DayInfo, palette: Palette) {
+private fun TodayContent(info: DayInfo, look: WidgetLook) {
     val white = ColorProvider(Color.White)
     val soft = ColorProvider(Color(0xE6FFFFFF))
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(palette.widgetBackground))
+            .background(ImageProvider(look.background))
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,16 @@
 package vn.widgetlich.app.ui.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,10 +58,18 @@ import vn.widgetlich.app.ui.theme.AppColors
 import vn.widgetlich.lunar.DayInfo
 import vn.widgetlich.lunar.DayRating
 import vn.widgetlich.app.data.AppSettings
+import vn.widgetlich.app.data.WeatherData
 
 private const val BASE_YEAR = 1900
 private const val MONTH_COUNT = 201 * 12 // 1900 .. 2100
 private val CELL_HEIGHT = 58.dp
+
+/** Số ô trống trước ngày [date] trong tuần (tuần bắt đầu Thứ Hai hoặc Chủ nhật). */
+fun weekOffset(date: LocalDate, sundayFirst: Boolean): Int =
+    if (sundayFirst) date.dayOfWeek.value % 7 else date.dayOfWeek.value - 1
+
+/** Thứ tự chỉ số ngày trong tuần (0 = Thứ Hai ... 6 = Chủ nhật) để hiển thị. */
+fun weekdayOrder(sundayFirst: Boolean): List<Int> = if (sundayFirst) listOf(6, 0, 1, 2, 3, 4, 5) else (0..6).toList()
 
 private fun pageOf(date: LocalDate): Int = (date.year - BASE_YEAR) * 12 + date.monthValue - 1
 private fun yearMonthOf(page: Int): YearMonth = YearMonth.of(BASE_YEAR + page / 12, page % 12 + 1)
@@ -60,7 +79,10 @@ fun CalendarScreen(
     selected: LocalDate,
     onSelect: (LocalDate) -> Unit,
     events: List<UserEvent>,
+    notes: Map<Long, String>,
+    weather: WeatherData?,
     settings: AppSettings,
+    onSaveNote: (Long, String) -> Unit,
     onAddEvent: (LocalDate) -> Unit,
 ) {
     val today = remember { LocalDate.now() }
@@ -73,7 +95,6 @@ fun CalendarScreen(
     }
 
     val ym = yearMonthOf(pagerState.currentPage)
-    val selectedInfo = remember(selected) { selected.toDayInfo() }
 
     Column(
         Modifier
@@ -96,7 +117,7 @@ fun CalendarScreen(
                 scope.launch { pagerState.animateScrollToPage(pageOf(today)) }
             },
         )
-        WeekdayHeader()
+        WeekdayHeader(settings.sundayFirst)
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = 1,
@@ -110,16 +131,34 @@ fun CalendarScreen(
                 today = today,
                 events = events,
                 showGoodDays = settings.showGoodDays,
+                sundayFirst = settings.sundayFirst,
+                notes = notes,
+                animate = settings.animations,
                 onSelect = onSelect,
             )
         }
-        DayDetail(
-            info = selectedInfo,
-            today = today,
-            events = events.filter { it.matches(selectedInfo) },
-            birthYear = settings.birthYear,
-            onAddEvent = { onAddEvent(selected) },
-        )
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = {
+                val forward = targetState.isAfter(initialState)
+                (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
+            },
+            label = "detail",
+        ) { date ->
+            val info = remember(date) { date.toDayInfo() }
+            DayDetail(
+                info = info,
+                today = today,
+                events = events.filter { it.matches(info) },
+                birthYear = settings.birthYear,
+                note = notes[date.toEpochDay()],
+                weather = weather,
+                animate = settings.animations,
+                onSaveNote = { onSaveNote(date.toEpochDay(), it) },
+                onAddEvent = { onAddEvent(date) },
+            )
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -173,10 +212,11 @@ private fun MonthHeader(
 }
 
 @Composable
-private fun WeekdayHeader() {
+private fun WeekdayHeader(sundayFirst: Boolean) {
     val holiday = AppColors.holiday()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        DayInfo.WEEKDAYS_SHORT.forEachIndexed { index, name ->
+        weekdayOrder(sundayFirst).forEach { index ->
+            val name = DayInfo.WEEKDAYS_SHORT[index]
             Text(
                 name,
                 modifier = Modifier.weight(1f),
@@ -195,11 +235,14 @@ private fun MonthGrid(
     today: LocalDate,
     events: List<UserEvent>,
     showGoodDays: Boolean,
+    sundayFirst: Boolean,
+    notes: Map<Long, String>,
+    animate: Boolean,
     onSelect: (LocalDate) -> Unit,
 ) {
-    val cells = remember(ym) {
+    val cells = remember(ym, sundayFirst) {
         val first = ym.atDay(1)
-        val start = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        val start = first.minusDays(weekOffset(first, sundayFirst).toLong())
         List(42) { i ->
             val date = start.plusDays(i.toLong())
             date to date.toDayInfo()
@@ -218,6 +261,8 @@ private fun MonthGrid(
                         isSelected = date == selected,
                         hasEvent = events.any { it.matches(info) },
                         isGoodDay = showGoodDays && info.rating == DayRating.GOOD,
+                        hasNote = notes.containsKey(date.toEpochDay()),
+                        animate = animate,
                         onClick = { onSelect(date) },
                         modifier = Modifier.weight(1f),
                     )
@@ -236,6 +281,8 @@ private fun DayCell(
     isSelected: Boolean,
     hasEvent: Boolean,
     isGoodDay: Boolean,
+    hasNote: Boolean,
+    animate: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -265,10 +312,23 @@ private fun DayCell(
         else -> cs.onSurfaceVariant.copy(alpha = 0.8f * alpha)
     }
 
+    val pulse = if (isToday && animate) {
+        val transition = rememberInfiniteTransition(label = "today")
+        transition.animateFloat(
+            0.25f,
+            0.9f,
+            infiniteRepeatable(tween(1_400), RepeatMode.Reverse),
+            label = "pulse",
+        ).value
+    } else {
+        0f
+    }
     Box(
         modifier
             .height(CELL_HEIGHT)
             .padding(2.dp)
+            .then(if (pulse > 0f) Modifier.border(2.dp, cs.primary.copy(alpha = pulse), shape) else Modifier)
+            .padding(if (isToday && animate) 2.dp else 0.dp)
             .clip(shape)
             .background(background)
             .then(
@@ -301,6 +361,7 @@ private fun DayCell(
                 }
                 if (hasEvent) Dot(AppColors.Gold.copy(alpha = dotAlpha))
                 if (isGoodDay) Dot((if (isToday) cs.onPrimary else AppColors.lucky()).copy(alpha = dotAlpha))
+                if (hasNote) Dot((if (isToday) cs.onPrimary else cs.tertiary).copy(alpha = dotAlpha))
             }
         }
     }

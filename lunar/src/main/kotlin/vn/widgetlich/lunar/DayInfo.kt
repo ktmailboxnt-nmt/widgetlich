@@ -23,6 +23,8 @@ data class DayInfo(
     val holidays: List<Holiday> get() = Holidays.holidaysOn(solar, lunar)
 
     // Lịch vạn sự
+    val mansion: Mansion get() = Stars28.of(jd)
+    val proverb: String get() = Proverbs.forDay(jd)
     val truc: Truc get() = Almanac.truc(jd)
     val napAm: String get() = Almanac.napAm(jd)
     val rating: DayRating get() = Almanac.rating(jd, lunar)

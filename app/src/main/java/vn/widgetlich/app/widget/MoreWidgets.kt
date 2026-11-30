@@ -34,22 +34,19 @@ import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.data.daysBetween
 import vn.widgetlich.app.data.nextTet
 import vn.widgetlich.app.data.toDayInfo
-import vn.widgetlich.app.ui.theme.Palette
 import vn.widgetlich.lunar.CanChi
 import vn.widgetlich.lunar.DayInfo
 
 private val White = ColorProvider(Color.White)
 private val Soft = ColorProvider(Color(0xE6FFFFFF))
-private val Ink = Color(0xFF231918)
-private val Muted = Color(0xFF857370)
 
 // ---------------------------------------------------------------- Ngày gọn (2×2)
 
 class CompactWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val info = LocalDate.now().toDayInfo()
-        val palette = widgetPalette(context)
-        provideContent { CompactContent(info, palette) }
+        val look = widgetLook(context)
+        provideContent { CompactContent(info, look) }
     }
 }
 
@@ -58,11 +55,11 @@ class CompactWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun CompactContent(info: DayInfo, palette: Palette) {
+private fun CompactContent(info: DayInfo, look: WidgetLook) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(palette.widgetBackground))
+            .background(ImageProvider(look.background))
             .padding(12.dp)
             .clickable(actionStartActivity<MainActivity>()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -87,13 +84,13 @@ private fun CompactContent(info: DayInfo, palette: Palette) {
 class WeekWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val today = LocalDate.now()
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val look = widgetLook(context)
+        val first = startOfWeek(today, look.sundayFirst)
         val days = List(7) { i ->
-            val d = monday.plusDays(i.toLong())
+            val d = first.plusDays(i.toLong())
             d to d.toDayInfo()
         }
-        val palette = widgetPalette(context)
-        provideContent { WeekContent(today, days, palette) }
+        provideContent { WeekContent(today, days, look) }
     }
 }
 
@@ -102,11 +99,11 @@ class WeekWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun WeekContent(today: LocalDate, days: List<Pair<LocalDate, DayInfo>>, palette: Palette) {
+private fun WeekContent(today: LocalDate, days: List<Pair<LocalDate, DayInfo>>, look: WidgetLook) {
     Row(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(vn.widgetlich.app.R.drawable.widget_month_bg))
+            .background(ImageProvider(look.gridBackground))
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,
@@ -116,14 +113,14 @@ private fun WeekContent(today: LocalDate, days: List<Pair<LocalDate, DayInfo>>, 
             val isRed = info.dayOfWeekIndex == 6 || info.holidays.any { it.isDayOff }
             val base = GlanceModifier.defaultWeight().fillMaxHeight()
             Column(
-                modifier = if (isToday) base.background(ImageProvider(palette.widgetCell)) else base,
+                modifier = if (isToday) base.background(ImageProvider(look.cell)) else base,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     DayInfo.WEEKDAYS_SHORT[info.dayOfWeekIndex],
                     style = TextStyle(
-                        color = ColorProvider(if (isToday) Color(0xDDFFFFFF) else Muted),
+                        color = ColorProvider(if (isToday) Color(0xDDFFFFFF) else look.muted),
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,
                     ),
@@ -134,8 +131,8 @@ private fun WeekContent(today: LocalDate, days: List<Pair<LocalDate, DayInfo>>, 
                         color = ColorProvider(
                             when {
                                 isToday -> Color.White
-                                isRed -> palette.gradientStart
-                                else -> Ink
+                                isRed -> look.accent
+                                else -> look.ink
                             },
                         ),
                         fontSize = 18.sp,
@@ -146,7 +143,7 @@ private fun WeekContent(today: LocalDate, days: List<Pair<LocalDate, DayInfo>>, 
                 Text(
                     if (info.lunar.day == 1) info.lunarShort else "${info.lunar.day}",
                     style = TextStyle(
-                        color = ColorProvider(if (isToday) Color(0xDDFFFFFF) else Muted),
+                        color = ColorProvider(if (isToday) Color(0xDDFFFFFF) else look.muted),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                     ),
@@ -168,12 +165,12 @@ class CountdownWidget : GlanceAppWidget() {
             Countdown("Tết ${CanChi.yearName(lunarYear)}", "🧧", tet, daysBetween(today, tet)),
         )
         EventRepository.get(context).events.value.forEach {
-            val next = it.nextOccurrence(today)
+            val next = it.nextOccurrence(today) ?: return@forEach
             candidates += Countdown(it.title, it.type.emoji, next, daysBetween(today, next))
         }
         val target = candidates.minBy { it.days }
-        val palette = widgetPalette(context)
-        provideContent { CountdownContent(target, palette) }
+        val look = widgetLook(context)
+        provideContent { CountdownContent(target, look) }
     }
 }
 
@@ -182,11 +179,11 @@ class CountdownWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun CountdownContent(target: Countdown, palette: Palette) {
+private fun CountdownContent(target: Countdown, look: WidgetLook) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(palette.widgetBackground))
+            .background(ImageProvider(look.background))
             .padding(12.dp)
             .clickable(actionStartActivity<MainActivity>()),
         horizontalAlignment = Alignment.CenterHorizontally,

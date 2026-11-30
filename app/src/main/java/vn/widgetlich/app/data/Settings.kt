@@ -8,6 +8,12 @@ import vn.widgetlich.app.ui.theme.Palette
 
 enum class DarkMode(val label: String) { SYSTEM("Theo máy"), LIGHT("Sáng"), DARK("Tối") }
 
+enum class WidgetStyle(val label: String) {
+    COLOR("Màu"),
+    GLASS("Kính mờ"),
+    TRANSPARENT("Trong suốt"),
+}
+
 data class AppSettings(
     val palette: Palette = Palette.RED,
     val darkMode: DarkMode = DarkMode.SYSTEM,
@@ -15,6 +21,15 @@ data class AppSettings(
     val birthYear: Int? = null,
     /** Đánh dấu ngày tốt (hoàng đạo) trên lịch tháng. */
     val showGoodDays: Boolean = true,
+    /** Tuần bắt đầu từ Chủ nhật thay vì Thứ Hai. */
+    val sundayFirst: Boolean = false,
+    val widgetStyle: WidgetStyle = WidgetStyle.COLOR,
+    /** Hiệu ứng động (hoa rơi, lá rơi...). */
+    val animations: Boolean = true,
+    /** Mã thành phố xem thời tiết ("" = tắt, "gps" = vị trí hiện tại). */
+    val weatherCity: String = "",
+    val gpsLat: Double = 0.0,
+    val gpsLon: Double = 0.0,
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -31,21 +46,41 @@ class SettingsRepository private constructor(context: Context) {
             .putString(KEY_DARK, next.darkMode.name)
             .putInt(KEY_BIRTH_YEAR, next.birthYear ?: 0)
             .putBoolean(KEY_GOOD_DAYS, next.showGoodDays)
+            .putBoolean(KEY_SUNDAY_FIRST, next.sundayFirst)
+            .putString(KEY_WIDGET_STYLE, next.widgetStyle.name)
+            .putBoolean(KEY_ANIMATIONS, next.animations)
+            .putString(KEY_WEATHER_CITY, next.weatherCity)
+            .putString(KEY_GPS, "${next.gpsLat},${next.gpsLon}")
             .apply()
     }
 
-    private fun load() = AppSettings(
-        palette = runCatching { Palette.valueOf(prefs.getString(KEY_PALETTE, null)!!) }.getOrDefault(Palette.RED),
-        darkMode = runCatching { DarkMode.valueOf(prefs.getString(KEY_DARK, null)!!) }.getOrDefault(DarkMode.SYSTEM),
-        birthYear = prefs.getInt(KEY_BIRTH_YEAR, 0).takeIf { it > 0 },
-        showGoodDays = prefs.getBoolean(KEY_GOOD_DAYS, true),
-    )
+    private fun load(): AppSettings {
+        val gps = prefs.getString(KEY_GPS, "0,0")!!.split(",")
+        return AppSettings(
+            palette = runCatching { Palette.valueOf(prefs.getString(KEY_PALETTE, null)!!) }.getOrDefault(Palette.RED),
+            darkMode = runCatching { DarkMode.valueOf(prefs.getString(KEY_DARK, null)!!) }.getOrDefault(DarkMode.SYSTEM),
+            birthYear = prefs.getInt(KEY_BIRTH_YEAR, 0).takeIf { it > 0 },
+            showGoodDays = prefs.getBoolean(KEY_GOOD_DAYS, true),
+            sundayFirst = prefs.getBoolean(KEY_SUNDAY_FIRST, false),
+            widgetStyle = runCatching { WidgetStyle.valueOf(prefs.getString(KEY_WIDGET_STYLE, null)!!) }
+                .getOrDefault(WidgetStyle.COLOR),
+            animations = prefs.getBoolean(KEY_ANIMATIONS, true),
+            weatherCity = prefs.getString(KEY_WEATHER_CITY, "") ?: "",
+            gpsLat = gps.getOrNull(0)?.toDoubleOrNull() ?: 0.0,
+            gpsLon = gps.getOrNull(1)?.toDoubleOrNull() ?: 0.0,
+        )
+    }
 
     companion object {
         private const val KEY_PALETTE = "palette"
         private const val KEY_DARK = "dark_mode"
         private const val KEY_BIRTH_YEAR = "birth_year"
         private const val KEY_GOOD_DAYS = "show_good_days"
+        private const val KEY_SUNDAY_FIRST = "sunday_first"
+        private const val KEY_WIDGET_STYLE = "widget_style"
+        private const val KEY_ANIMATIONS = "animations"
+        private const val KEY_WEATHER_CITY = "weather_city"
+        private const val KEY_GPS = "gps"
 
         @Volatile
         private var instance: SettingsRepository? = null

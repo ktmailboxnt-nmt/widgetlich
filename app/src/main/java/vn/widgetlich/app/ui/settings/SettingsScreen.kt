@@ -1,5 +1,16 @@
 package vn.widgetlich.app.ui.settings
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,50 +22,128 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import vn.widgetlich.app.data.AppSettings
+import vn.widgetlich.app.data.Backup
+import vn.widgetlich.app.data.CITIES
 import vn.widgetlich.app.data.DarkMode
+import vn.widgetlich.app.data.EventRepository
+import vn.widgetlich.app.data.EventType
+import vn.widgetlich.app.data.WeatherRepository
+import vn.widgetlich.app.data.WidgetStyle
 import vn.widgetlich.app.ui.components.SectionCard
 import vn.widgetlich.app.ui.components.Stepper
 import vn.widgetlich.app.ui.theme.Palette
 import vn.widgetlich.app.ui.theme.supportsDynamicColor
 import vn.widgetlich.app.widget.updateAllWidgets
+import vn.widgetlich.app.work.DailyWorker
 import vn.widgetlich.lunar.CanChi
+
+@SuppressLint("MissingPermission")
+private fun lastKnownLocation(context: Context): Location? {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    return listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        .maxByOrNull { it.time }
+}
+
+private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit) {
+fun SettingsScreen(
+    settings: AppSettings,
+    repo: EventRepository,
+    onChange: ((AppSettings) -> AppSettings) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val change: ((AppSettings) -> AppSettings) -> Unit = { transform ->
         onChange(transform)
         scope.launch { updateAllWidgets(context) }
+    }
+    var showCities by remember { mutableStateOf(false) }
+    var showImportCode by remember { mutableStateOf(false) }
+
+    fun useGps() {
+        val loc = lastKnownLocation(context)
+        if (loc == null) {
+            toast(context, "Chưa lấy được vị trí. Hãy bật định vị rồi thử lại, hoặc chọn thành phố.")
+        } else {
+            change { it.copy(weatherCity = "gps", gpsLat = loc.latitude, gpsLon = loc.longitude) }
+            scope.launch { WeatherRepository.get(context).refresh(force = true) }
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) useGps() else toast(context, "Cần quyền vị trí để xem thời tiết nơi bạn ở")
+    }
+
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { Backup.writeText(context, uri, Backup.exportJson(repo)) }
+                .onSuccess { toast(context, "Đã sao lưu ${repo.events.value.size} sự kiện, ${repo.notes.value.size} ghi chú") }
+                .onFailure { toast(context, "Sao lưu thất bại: ${it.message}") }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { Backup.importJson(repo, Backup.readText(context, uri)) }
+                .onSuccess { (events, notes) ->
+                    toast(context, "Đã khôi phục $events sự kiện mới, $notes ghi chú")
+                    DailyWorker.runNow(context)
+                    scope.launch { updateAllWidgets(context) }
+                }
+                .onFailure { toast(context, "File không hợp lệ: ${it.message}") }
+        }
+    }
+    val icsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { Backup.writeText(context, uri, Backup.buildIcs(repo.events.value, LocalDate.now(), years = 3)) }
+                .onSuccess { toast(context, "Đã xuất file lịch. Mở calendar.google.com → Cài đặt → Nhập để thêm vào Google Calendar.") }
+                .onFailure { toast(context, "Xuất file thất bại: ${it.message}") }
+        }
     }
 
     Column(
@@ -84,9 +173,7 @@ fun SettingsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSetting
                         }
                     }
             }
-        }
-
-        SectionCard(title = "Chế độ sáng / tối") {
+            Text("Chế độ sáng / tối", style = MaterialTheme.typography.titleSmall)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 DarkMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
@@ -96,6 +183,69 @@ fun SettingsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSetting
                     ) { Text(mode.label) }
                 }
             }
+            SwitchRow("Hiệu ứng động", "Hoa đào, lá rơi, tuyết theo mùa; pháo hoa ngày Tết", settings.animations) { on ->
+                change { it.copy(animations = on) }
+            }
+        }
+
+        SectionCard(title = "Widget") {
+            Text("Nền widget", style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                WidgetStyle.entries.forEachIndexed { index, style ->
+                    SegmentedButton(
+                        selected = settings.widgetStyle == style,
+                        onClick = { change { it.copy(widgetStyle = style) } },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = WidgetStyle.entries.size),
+                    ) { Text(style.label) }
+                }
+            }
+            Text(
+                "Nhấn giữ màn hình chính → Tiện ích (Widgets) → Lịch Việt. Có 7 widget: Đồng hồ lịch (động), " +
+                    "Lịch xoay vòng (động), Lịch hôm nay, Ngày gọn, Lịch tuần, Lịch tháng, Đếm ngược.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        SectionCard(title = "Lịch") {
+            SwitchRow("Tuần bắt đầu từ Chủ nhật", "Áp dụng cho lịch tháng và widget", settings.sundayFirst) { on ->
+                change { it.copy(sundayFirst = on) }
+            }
+            SwitchRow("Đánh dấu ngày tốt trên lịch", "Chấm xanh dưới các ngày tốt", settings.showGoodDays) { on ->
+                change { it.copy(showGoodDays = on) }
+            }
+        }
+
+        SectionCard(title = "Thời tiết") {
+            val place = when (settings.weatherCity) {
+                "" -> "Đang tắt"
+                "gps" -> "Vị trí hiện tại"
+                else -> CITIES.firstOrNull { it.id == settings.weatherCity }?.name ?: "—"
+            }
+            Text("Địa điểm: $place", style = MaterialTheme.typography.bodyLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { showCities = true }) { Text("Chọn thành phố") }
+                FilledTonalButton(onClick = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        useGps()
+                    } else {
+                        locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                }) { Text("📍 Vị trí của tôi") }
+                if (settings.weatherCity.isNotEmpty()) {
+                    TextButton(onClick = {
+                        change { it.copy(weatherCity = "") }
+                        WeatherRepository.get(context).clear()
+                    }) { Text("Tắt") }
+                }
+            }
+            Text(
+                "Dự báo 10 ngày từ Open-Meteo, hiện trên lịch và widget Đồng hồ.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SectionCard(title = "Năm sinh của bạn") {
@@ -123,38 +273,116 @@ fun SettingsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSetting
             }
         }
 
-        SectionCard(title = "Hiển thị") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Đánh dấu ngày tốt trên lịch", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Chấm xanh dưới các ngày tốt",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        SectionCard(title = "Dữ liệu & chia sẻ") {
+            Text(
+                "Sao lưu ra file (có thể chọn lưu vào Google Drive trong hộp thoại lưu file) để không mất dữ liệu khi đổi máy.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { backupLauncher.launch("lich-viet-sao-luu-${LocalDate.now()}.json") }) {
+                    Text("☁️ Sao lưu")
                 }
-                Switch(
-                    checked = settings.showGoodDays,
-                    onCheckedChange = { on -> change { it.copy(showGoodDays = on) } },
-                )
+                FilledTonalButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                    Text("📥 Khôi phục")
+                }
+                FilledTonalButton(onClick = { icsLauncher.launch("lich-viet.ics") }) {
+                    Text("📅 Xuất Google Calendar")
+                }
+            }
+            Text("Chia sẻ ngày giỗ cho người thân", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val gio = repo.events.value.filter { it.type == EventType.GIO }
+                    if (gio.isEmpty()) {
+                        toast(context, "Chưa có ngày giỗ nào để chia sẻ")
+                    } else {
+                        val text = "Ngày giỗ dòng họ (${gio.size}): " + gio.joinToString(", ") { it.title } +
+                            "\n\nMở app Lịch Việt → Cài đặt → Nhập mã chia sẻ, rồi dán toàn bộ tin nhắn này:\n" +
+                            Backup.shareCode(gio)
+                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                        context.startActivity(Intent.createChooser(intent, "Chia sẻ ngày giỗ"))
+                    }
+                }) { Text("📤 Chia sẻ ngày giỗ") }
+                OutlinedButton(onClick = { showImportCode = true }) { Text("🔑 Nhập mã chia sẻ") }
             }
         }
 
-        SectionCard(title = "Widget màn hình chính") {
-            Text(
-                "Nhấn giữ màn hình chính → Tiện ích (Widgets) → Lịch Việt. Có 5 widget:\n" +
-                    "• Lịch hôm nay (3×2)\n• Ngày gọn (2×2)\n• Lịch tuần (4×1)\n• Lịch tháng (4×4)\n• Đếm ngược sự kiện (2×2)",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-
         Text(
-            "Lịch Việt · Lịch âm tính theo thuật toán thiên văn, múi giờ Việt Nam (UTC+7).",
+            "Lịch Việt · Lịch âm tính theo thuật toán thiên văn, múi giờ Việt Nam (UTC+7). " +
+                "Thông tin xem ngày mang tính tham khảo.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+
+    if (showCities) {
+        AlertDialog(
+            onDismissRequest = { showCities = false },
+            title = { Text("Chọn thành phố") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(CITIES) { city ->
+                        Text(
+                            city.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    change { it.copy(weatherCity = city.id) }
+                                    scope.launch { WeatherRepository.get(context).refresh(force = true) }
+                                    showCities = false
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCities = false }) { Text("Đóng") } },
+        )
+    }
+
+    if (showImportCode) {
+        var code by remember { mutableStateOf(clipboard.getText()?.text?.takeIf { "LICHVIET1:" in it } ?: "") }
+        AlertDialog(
+            onDismissRequest = { showImportCode = false },
+            title = { Text("Nhập mã chia sẻ") },
+            text = {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text("Dán tin nhắn có mã LICHVIET1:…") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 6,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { repo.importEvents(Backup.parseShareCode(code)) }
+                        .onSuccess {
+                            toast(context, "Đã thêm $it ngày giỗ mới")
+                            DailyWorker.runNow(context)
+                            showImportCode = false
+                        }
+                        .onFailure { toast(context, "Mã không hợp lệ") }
+                }) { Text("Nhập") }
+            },
+            dismissButton = { TextButton(onClick = { showImportCode = false }) { Text("Huỷ") } },
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

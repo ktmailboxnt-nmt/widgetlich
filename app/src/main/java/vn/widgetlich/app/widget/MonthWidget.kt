@@ -32,7 +32,6 @@ import vn.widgetlich.app.MainActivity
 import vn.widgetlich.app.R
 import vn.widgetlich.app.data.toDayInfo
 import vn.widgetlich.lunar.DayInfo
-import vn.widgetlich.app.ui.theme.Palette
 
 /** Widget "Lịch tháng": lưới tháng có ngày âm. */
 class MonthWidget : GlanceAppWidget() {
@@ -40,14 +39,14 @@ class MonthWidget : GlanceAppWidget() {
         val today = LocalDate.now()
         val ym = YearMonth.from(today)
         val first = ym.atDay(1)
-        val start = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        val look = widgetLook(context)
+        val start = startOfWeek(first, look.sundayFirst)
         val cells = List(42) { i ->
             val date = start.plusDays(i.toLong())
             date to date.toDayInfo()
         }
         val todayInfo = today.toDayInfo()
-        val palette = widgetPalette(context)
-        provideContent { MonthContent(ym, today, todayInfo, cells, palette) }
+        provideContent { MonthContent(ym, today, todayInfo, cells, look) }
     }
 }
 
@@ -55,10 +54,6 @@ class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MonthWidget()
 }
 
-private val Red = Color(0xFFC62828)
-private val Ink = Color(0xFF231918)
-private val Muted = Color(0xFF857370)
-private val Faded = Color(0x55231918)
 
 @Composable
 private fun MonthContent(
@@ -66,12 +61,12 @@ private fun MonthContent(
     today: LocalDate,
     todayInfo: DayInfo,
     cells: List<Pair<LocalDate, DayInfo>>,
-    palette: Palette,
+    look: WidgetLook,
 ) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(R.drawable.widget_month_bg))
+            .background(ImageProvider(look.gridBackground))
             .padding(12.dp)
             .clickable(actionStartActivity<MainActivity>()),
     ) {
@@ -81,21 +76,21 @@ private fun MonthContent(
         ) {
             Text(
                 "Tháng ${ym.monthValue}/${ym.year}",
-                style = TextStyle(color = ColorProvider(palette.gradientStart), fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(look.accent), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 modifier = GlanceModifier.defaultWeight(),
             )
             Text(
                 "Âm: ${todayInfo.lunarShort} · ${todayInfo.yearCanChi}",
-                style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp),
+                style = TextStyle(color = ColorProvider(look.muted), fontSize = 12.sp),
             )
         }
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            DayInfo.WEEKDAYS_SHORT.forEachIndexed { index, name ->
+            (if (look.sundayFirst) listOf(6, 0, 1, 2, 3, 4, 5) else (0..6).toList()).forEach { index ->
                 Text(
-                    name,
+                    DayInfo.WEEKDAYS_SHORT[index],
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
-                        color = ColorProvider(if (index == 6) Red else Muted),
+                        color = ColorProvider(if (index == 6) look.accent else look.muted),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
@@ -112,7 +107,7 @@ private fun MonthContent(
                         info = info,
                         inMonth = date.monthValue == ym.monthValue,
                         isToday = date == today,
-                        palette = palette,
+                        look = look,
                     )
                 }
             }
@@ -126,24 +121,24 @@ private fun androidx.glance.layout.RowScope.DayCell(
     info: DayInfo,
     inMonth: Boolean,
     isToday: Boolean,
-    palette: Palette,
+    look: WidgetLook,
 ) {
     val isRed = info.dayOfWeekIndex == 6 || info.holidays.any { it.isDayOff }
     val solarColor = when {
         isToday -> Color.White
-        !inMonth -> Faded
-        isRed -> Red
-        else -> Ink
+        !inMonth -> look.faded
+        isRed -> look.accent
+        else -> look.ink
     }
     val lunarColor = when {
         isToday -> Color(0xDDFFFFFF)
-        !inMonth -> Faded
-        info.lunar.day == 1 || info.lunar.day == 15 -> Red
-        else -> Muted
+        !inMonth -> look.faded
+        info.lunar.day == 1 || info.lunar.day == 15 -> look.accent
+        else -> look.muted
     }
     val base = GlanceModifier.defaultWeight().fillMaxHeight()
     Column(
-        modifier = if (isToday) base.background(ImageProvider(palette.widgetCell)) else base,
+        modifier = if (isToday) base.background(ImageProvider(look.cell)) else base,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {

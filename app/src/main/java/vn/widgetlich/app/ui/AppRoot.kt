@@ -1,5 +1,9 @@
 package vn.widgetlich.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,6 +20,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,28 +28,32 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
-import vn.widgetlich.app.widget.updateAllWidgets
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
-import vn.widgetlich.app.data.EventRepository
-import vn.widgetlich.app.ui.calendar.CalendarScreen
+import kotlinx.coroutines.launch
 import vn.widgetlich.app.data.AppSettings
+import vn.widgetlich.app.data.EventRepository
+import vn.widgetlich.app.data.EventType
 import vn.widgetlich.app.data.SettingsRepository
-import vn.widgetlich.app.ui.settings.SettingsScreen
-import vn.widgetlich.app.ui.tools.ToolsScreen
+import vn.widgetlich.app.data.UserEvent
+import vn.widgetlich.app.data.WeatherRepository
+import vn.widgetlich.app.ui.calendar.CalendarScreen
 import vn.widgetlich.app.ui.events.AddEventDialog
 import vn.widgetlich.app.ui.events.EventsScreen
+import vn.widgetlich.app.ui.settings.SettingsScreen
+import vn.widgetlich.app.ui.tools.ToolsScreen
+import vn.widgetlich.app.widget.updateAllWidgets
+import vn.widgetlich.app.work.DailyWorker
 
 private data class Tab(val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
     Tab("Lịch", Icons.Filled.DateRange),
-    Tab("Xem ngày", Icons.Filled.Star),
+    Tab("Tiện ích", Icons.Filled.Star),
     Tab("Sự kiện", Icons.Filled.Favorite),
     Tab("Cài đặt", Icons.Filled.Settings),
 )
@@ -55,11 +64,28 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     val selected = LocalDate.ofEpochDay(selectedEpochDay)
     val events by repo.events.collectAsState()
+    val notes by repo.notes.collectAsState()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showAdd by remember { mutableStateOf(false) }
-    var addFor by remember { mutableStateOf<LocalDate?>(null) }
+    val weatherRepo = remember { WeatherRepository.get(context) }
+    val weather by weatherRepo.weather.collectAsState()
+
+    LaunchedEffect(settings.weatherCity, settings.gpsLat, settings.gpsLon) {
+        weatherRepo.refresh(force = false)
+    }
+
+    var showEditor by remember { mutableStateOf(false) }
+    var editorDate by remember { mutableStateOf<LocalDate?>(null) }
+    var editing by remember { mutableStateOf<UserEvent?>(null) }
+    var editorType by remember { mutableStateOf(EventType.GIO) }
+
+    fun openEditor(date: LocalDate?, event: UserEvent?, type: EventType = EventType.GIO) {
+        editorDate = date
+        editing = event
+        editorType = type
+        showEditor = true
+    }
 
     val openDate: (LocalDate) -> Unit = {
         selectedEpochDay = it.toEpochDay()
@@ -82,10 +108,7 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
         floatingActionButton = {
             if (tab == 2) {
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        addFor = null
-                        showAdd = true
-                    },
+                    onClick = { openEditor(null, null, EventType.BIRTHDAY) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("Thêm") },
                 )
@@ -93,31 +116,50 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            when (tab) {
-                0 -> CalendarScreen(
-                    selected = selected,
-                    onSelect = { selectedEpochDay = it.toEpochDay() },
-                    events = events,
-                    settings = settings,
-                    onAddEvent = {
-                        addFor = it
-                        showAdd = true
-                    },
-                )
-                1 -> ToolsScreen(settings = settings, onOpenDate = openDate)
-                2 -> EventsScreen(repo = repo, events = events, onOpenDate = openDate)
-                else -> SettingsScreen(settings = settings, onChange = settingsRepo::update)
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "tab",
+            ) { current ->
+                when (current) {
+                    0 -> CalendarScreen(
+                        selected = selected,
+                        onSelect = { selectedEpochDay = it.toEpochDay() },
+                        events = events,
+                        notes = notes,
+                        weather = weather,
+                        settings = settings,
+                        onSaveNote = { day, text -> repo.setNote(day, text) },
+                        onAddEvent = { openEditor(it, null) },
+                    )
+                    1 -> ToolsScreen(settings = settings, onOpenDate = openDate)
+                    2 -> EventsScreen(
+                        repo = repo,
+                        events = events,
+                        onOpenDate = openDate,
+                        onEdit = { openEditor(null, it) },
+                        onAddGio = { openEditor(null, null, EventType.GIO) },
+                    )
+                    else -> SettingsScreen(
+                        settings = settings,
+                        repo = repo,
+                        onChange = settingsRepo::update,
+                    )
+                }
             }
         }
     }
 
-    if (showAdd) {
+    if (showEditor) {
         AddEventDialog(
-            initialDate = addFor,
-            onDismiss = { showAdd = false },
+            initialDate = editorDate,
+            editing = editing,
+            initialType = editorType,
+            onDismiss = { showEditor = false },
             onSave = {
-                repo.add(it)
-                showAdd = false
+                repo.upsert(it)
+                showEditor = false
+                DailyWorker.runNow(context)
                 scope.launch { updateAllWidgets(context) }
             },
         )

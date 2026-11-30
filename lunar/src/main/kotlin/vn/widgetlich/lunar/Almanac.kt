@@ -121,6 +121,7 @@ object Almanac {
     fun score(jd: Int, lunar: LunarDate): Int {
         var score = if (CanChi.dayStar(jd, lunar.month).isLucky) 2 else -1
         score += truc(jd).score
+        score += if (Stars28.of(jd).isGood) 1 else -1
         val bad = badDayNames(lunar)
         if ("Tam nương" in bad) score -= 2
         if ("Nguyệt kỵ" in bad) score -= 1
