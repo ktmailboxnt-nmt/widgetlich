@@ -14,6 +14,7 @@ import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import vn.widgetlich.app.data.CalendarSync
 import vn.widgetlich.app.data.WeatherRepository
+import vn.widgetlich.app.status.StatusBarLunar
 import vn.widgetlich.app.widget.updateAllWidgets
 
 /** Chạy định kỳ và lúc nửa đêm: cập nhật thời tiết, làm mới widget, hẹn giờ thông báo. */
@@ -22,6 +23,7 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         runCatching { WeatherRepository.get(applicationContext).refresh(maxAgeMs = 2 * 60 * 60 * 1000L) }
         updateAllWidgets(applicationContext)
         Notifier.plan(applicationContext)
+        runCatching { StatusBarLunar.update(applicationContext) }
         runCatching { CalendarSync.syncIfNeeded(applicationContext) }
         scheduleMidnight(applicationContext)
         return Result.success()

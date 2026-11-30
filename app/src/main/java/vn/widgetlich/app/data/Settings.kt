@@ -42,6 +42,10 @@ data class AppSettings(
     val hiddenCalendars: Set<Long> = emptySet(),
     /** Lịch trên máy được tự động ghi sự kiện của app (-1 = tắt). */
     val syncCalendarId: Long = -1L,
+    /** Hiện ngày âm thường trực trên thanh trạng thái. */
+    val statusBarLunar: Boolean = false,
+    /** Hình nền động: hiện chữ ngày tháng. */
+    val wallpaperShowDate: Boolean = true,
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -68,6 +72,8 @@ class SettingsRepository private constructor(context: Context) {
             .putBoolean(KEY_DEVICE_CAL, next.deviceCalendar)
             .putString(KEY_HIDDEN_CALS, next.hiddenCalendars.joinToString(","))
             .putLong(KEY_SYNC_CAL, next.syncCalendarId)
+            .putBoolean(KEY_STATUS_BAR, next.statusBarLunar)
+            .putBoolean(KEY_WALLPAPER_DATE, next.wallpaperShowDate)
             .apply()
     }
 
@@ -90,6 +96,8 @@ class SettingsRepository private constructor(context: Context) {
             deviceCalendar = prefs.getBoolean(KEY_DEVICE_CAL, false),
             hiddenCalendars = prefs.getString(KEY_HIDDEN_CALS, "")!!.split(",").mapNotNull { it.toLongOrNull() }.toSet(),
             syncCalendarId = prefs.getLong(KEY_SYNC_CAL, -1L),
+            statusBarLunar = prefs.getBoolean(KEY_STATUS_BAR, false),
+            wallpaperShowDate = prefs.getBoolean(KEY_WALLPAPER_DATE, true),
         )
     }
 
@@ -108,6 +116,8 @@ class SettingsRepository private constructor(context: Context) {
         private const val KEY_DEVICE_CAL = "device_calendar"
         private const val KEY_HIDDEN_CALS = "hidden_calendars"
         private const val KEY_SYNC_CAL = "sync_calendar_id"
+        private const val KEY_STATUS_BAR = "status_bar_lunar"
+        private const val KEY_WALLPAPER_DATE = "wallpaper_show_date"
 
         @Volatile
         private var instance: SettingsRepository? = null

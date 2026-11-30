@@ -3,7 +3,10 @@ package vn.widgetlich.app.ui.settings
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -79,6 +82,8 @@ import vn.widgetlich.app.data.EventType
 import vn.widgetlich.app.data.PhotoStore
 import vn.widgetlich.app.data.TetMode
 import vn.widgetlich.app.desk.DeskClockActivity
+import vn.widgetlich.app.status.StatusBarLunar
+import vn.widgetlich.app.wallpaper.SkyWallpaperService
 import vn.widgetlich.app.data.WeatherRepository
 import vn.widgetlich.app.data.WidgetStyle
 import vn.widgetlich.app.ui.components.SectionCard
@@ -281,6 +286,45 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        SectionCard(title = "📲 Thanh trạng thái & hình nền") {
+            SwitchRow(
+                "Ngày âm trên thanh trạng thái",
+                "Luôn thấy số ngày âm ở góc màn hình; kéo xuống xem Can Chi, giờ hoàng đạo",
+                settings.statusBarLunar,
+            ) { on ->
+                change { it.copy(statusBarLunar = on) }
+                StatusBarLunar.update(context)
+                if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    toast(context, "Hãy cho phép Lịch Việt gửi thông báo trong Cài đặt Android để hiện ngày âm.")
+                }
+            }
+            Text(
+                "Ô \"Lịch âm\" trong bảng cài đặt nhanh: kéo thanh thông báo xuống → bấm ✏️ (chỉnh sửa) → kéo ô Lịch âm vào.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider()
+            Text("Hình nền động \"Bầu trời\"", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Trời đổi màu theo giờ thật, mặt trời, mây trôi, đêm sao và trăng đúng pha; hoa đào rơi dịp Tết.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SwitchRow("Hiện ngày dương & âm trên hình nền", "Tắt nếu màn hình chính đã có đồng hồ ngày tháng", settings.wallpaperShowDate) { on ->
+                change { it.copy(wallpaperShowDate = on) }
+            }
+            FilledTonalButton(onClick = {
+                val component = ComponentName(context, SkyWallpaperService::class.java)
+                val direct = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
+                val opened = runCatching { context.startActivity(direct) }.isSuccess ||
+                    runCatching { context.startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }.isSuccess
+                if (!opened) toast(context, "Máy không hỗ trợ hình nền động")
+            }) { Text("🌌 Đặt làm hình nền") }
         }
 
         SectionCard(title = "🕰️ Lịch để bàn") {

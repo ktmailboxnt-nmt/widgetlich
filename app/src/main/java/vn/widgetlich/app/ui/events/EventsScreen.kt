@@ -64,6 +64,8 @@ fun EventsScreen(
     onOpenDate: (LocalDate) -> Unit,
     onEdit: (UserEvent) -> Unit,
     onAddGio: () -> Unit,
+    onQuickSave: (UserEvent) -> Unit,
+    onQuickEdit: (UserEvent) -> Unit,
 ) {
     val today = remember { LocalDate.now() }
     val lunarReminder by repo.lunarReminder.collectAsState()
@@ -88,6 +90,7 @@ fun EventsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { TetCountdown(today, onClick = onOpenDate) }
+        item { QuickAddCard(onSave = onQuickSave, onEdit = onQuickEdit) }
         item {
             ToggleCard(
                 title = "Nhắc mùng 1 và ngày Rằm",

@@ -46,6 +46,7 @@ fun AddEventDialog(
     onSave: (UserEvent) -> Unit,
     editing: UserEvent? = null,
     initialType: EventType = EventType.GIO,
+    isDraft: Boolean = false,
 ) {
     val info = remember(initialDate) { (initialDate ?: LocalDate.now()).toDayInfo() }
     val rule0 = editing?.rule
@@ -79,7 +80,7 @@ fun AddEventDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing == null) "Thêm sự kiện" else "Sửa sự kiện") },
+        title = { Text(if (editing == null || isDraft) "Thêm sự kiện" else "Sửa sự kiện") },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),

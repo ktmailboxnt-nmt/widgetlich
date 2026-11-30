@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import vn.widgetlich.app.data.SettingsRepository
 import vn.widgetlich.app.data.EventRepository
+import vn.widgetlich.app.status.StatusBarLunar
 import vn.widgetlich.app.ui.AppRoot
 import vn.widgetlich.app.ui.tet.TetMusic
 import vn.widgetlich.app.ui.theme.WidgetLichTheme
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        StatusBarLunar.update(this)
         val repo = EventRepository.get(this)
         val settingsRepo = SettingsRepository.get(this)
         setContent {

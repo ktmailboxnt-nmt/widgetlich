@@ -17,5 +17,7 @@
     <string name="desk_clock_name">Lịch Việt – Lịch để bàn</string>
     <string name="widget_photo_name">Ảnh &amp; lịch</string>
     <string name="widget_photo_description">Ảnh của bạn làm nền, kèm đồng hồ và ngày âm</string>
+    <string name="wallpaper_name">Lịch Việt – Bầu trời</string>
+    <string name="wallpaper_description">Bầu trời đổi theo giờ, trăng đúng pha, kèm ngày âm</string>
     <string name="notification_channel">Nhắc sự kiện</string>
 </resources>

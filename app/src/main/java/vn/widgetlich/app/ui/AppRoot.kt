@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -108,12 +109,20 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
     var editorDate by remember { mutableStateOf<LocalDate?>(null) }
     var editing by remember { mutableStateOf<UserEvent?>(null) }
     var editorType by remember { mutableStateOf(EventType.GIO) }
+    var editorDraft by remember { mutableStateOf(false) }
 
-    fun openEditor(date: LocalDate?, event: UserEvent?, type: EventType = EventType.GIO) {
+    fun openEditor(date: LocalDate?, event: UserEvent?, type: EventType = EventType.GIO, draft: Boolean = false) {
         editorDate = date
         editing = event
         editorType = type
+        editorDraft = draft
         showEditor = true
+    }
+
+    fun saveEvent(event: UserEvent) {
+        repo.upsert(event)
+        DailyWorker.runNow(context)
+        scope.launch { updateAllWidgets(context) }
     }
 
     val openDate: (LocalDate) -> Unit = {
@@ -169,6 +178,11 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
                         onOpenDate = openDate,
                         onEdit = { openEditor(null, it) },
                         onAddGio = { openEditor(null, null, EventType.GIO) },
+                        onQuickSave = {
+                            saveEvent(it)
+                            Toast.makeText(context, "Đã thêm \"${it.title}\"", Toast.LENGTH_SHORT).show()
+                        },
+                        onQuickEdit = { openEditor(null, it, it.type, draft = true) },
                     )
                     else -> SettingsScreen(
                         settings = settings,
@@ -185,12 +199,11 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
             initialDate = editorDate,
             editing = editing,
             initialType = editorType,
+            isDraft = editorDraft,
             onDismiss = { showEditor = false },
             onSave = {
-                repo.upsert(it)
                 showEditor = false
-                DailyWorker.runNow(context)
-                scope.launch { updateAllWidgets(context) }
+                saveEvent(it)
             },
         )
     }
