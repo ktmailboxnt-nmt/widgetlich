@@ -39,7 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import vn.widgetlich.app.data.CalendarSync
 import vn.widgetlich.app.data.AppSettings
 import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.data.EventType
@@ -84,6 +86,15 @@ fun AppRoot(repo: EventRepository, settingsRepo: SettingsRepository, settings: A
     val deviceRepo = remember { DeviceCalendarRepository.get(context) }
     val deviceEvents by deviceRepo.events.collectAsState()
     LaunchedEffect(settings.deviceCalendar, settings.hiddenCalendars) { deviceRepo.refresh() }
+
+    // Tự động ghi sang Google Lịch khi sự kiện thay đổi (chờ 2 giây để gộp nhiều thay đổi liên tiếp).
+    LaunchedEffect(events, settings.syncCalendarId) {
+        if (settings.syncCalendarId > 0) {
+            delay(2_000)
+            runCatching { CalendarSync.syncIfNeeded(context) }
+                .onSuccess { if (it != null) deviceRepo.refresh() }
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->

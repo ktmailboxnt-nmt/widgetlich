@@ -71,6 +71,7 @@ import kotlinx.coroutines.launch
 import vn.widgetlich.app.data.AppSettings
 import vn.widgetlich.app.data.Backup
 import vn.widgetlich.app.data.CITIES
+import vn.widgetlich.app.data.CalendarSync
 import vn.widgetlich.app.data.DarkMode
 import vn.widgetlich.app.data.DeviceCalendarRepository
 import vn.widgetlich.app.data.EventRepository
@@ -117,6 +118,7 @@ fun SettingsScreen(
     val calendars by deviceRepo.calendars.collectAsState()
     var showExport by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var showStopSync by remember { mutableStateOf(false) }
     val readCalendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             change { it.copy(deviceCalendar = true) }
@@ -351,28 +353,54 @@ fun SettingsScreen(
                 }
             }
             HorizontalDivider()
-            Text("Chiều ngược lại", style = MaterialTheme.typography.titleSmall)
+            Text("Tự động ghi sang Google Lịch", style = MaterialTheme.typography.titleSmall)
+            val syncCal = calendars.firstOrNull { it.id == settings.syncCalendarId }
             Text(
-                "Ghi ngày giỗ, sinh nhật âm lịch… (đã đổi sang ngày dương, 3 năm tới) vào Google Lịch để xem trên máy tính, " +
-                    "chia sẻ lịch với gia đình. Bấm lại để cập nhật — bản cũ do app tạo sẽ được thay thế, không bị trùng.",
+                if (settings.syncCalendarId > 0) {
+                    "Đang bật · ghi vào \"${syncCal?.name ?: "lịch đã chọn"}\". Mỗi khi thêm, sửa, xoá ngày giỗ hay sự kiện, " +
+                        "Google Lịch được cập nhật tự động (3 năm tới, đã đổi sang ngày dương)."
+                } else {
+                    "Ngày giỗ, sinh nhật âm lịch… sẽ tự xuất hiện trong Google Lịch (đã đổi sang ngày dương, 3 năm tới) " +
+                        "và tự cập nhật khi bạn thay đổi. Xem được trên máy tính, chia sẻ lịch với gia đình."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilledTonalButton(
-                enabled = !exporting,
-                onClick = {
-                    if (repo.events.value.isEmpty()) {
-                        toast(context, "Chưa có sự kiện nào để ghi")
-                    } else if (deviceRepo.canRead() && deviceRepo.canWrite()) {
-                        scope.launch {
-                            deviceRepo.refresh()
-                            showExport = true
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    enabled = !exporting,
+                    onClick = {
+                        if (deviceRepo.canRead() && deviceRepo.canWrite()) {
+                            scope.launch {
+                                deviceRepo.refresh()
+                                showExport = true
+                            }
+                        } else {
+                            writeCalendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
                         }
-                    } else {
-                        writeCalendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-                    }
-                },
-            ) { Text(if (exporting) "Đang ghi…" else "📤 Ghi sự kiện vào Google Lịch") }
+                    },
+                ) {
+                    Text(
+                        when {
+                            exporting -> "Đang đồng bộ…"
+                            settings.syncCalendarId > 0 -> "Đổi lịch"
+                            else -> "🔄 Bật tự động đồng bộ"
+                        },
+                    )
+                }
+                if (settings.syncCalendarId > 0) {
+                    OutlinedButton(enabled = !exporting, onClick = {
+                        exporting = true
+                        scope.launch {
+                            runCatching { CalendarSync.syncIfNeeded(context, force = true) }
+                                .onSuccess { toast(context, "Đã đồng bộ ${it ?: 0} sự kiện") }
+                            deviceRepo.refresh()
+                            exporting = false
+                        }
+                    }) { Text("Đồng bộ ngay") }
+                    TextButton(onClick = { showStopSync = true }) { Text("Tắt") }
+                }
+            }
         }
 
         SectionCard(title = "Thời tiết") {
@@ -477,11 +505,35 @@ fun SettingsScreen(
         )
     }
 
+    if (showStopSync) {
+        AlertDialog(
+            onDismissRequest = { showStopSync = false },
+            title = { Text("Tắt tự động đồng bộ?") },
+            text = { Text("Bạn có muốn xoá luôn các sự kiện Lịch Việt đã ghi trong Google Lịch không?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showStopSync = false
+                    scope.launch {
+                        runCatching { CalendarSync.disable(context, removeExported = true) }
+                        deviceRepo.refresh()
+                        toast(context, "Đã tắt và xoá sự kiện đã ghi")
+                    }
+                }) { Text("Tắt và xoá") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showStopSync = false
+                    scope.launch { CalendarSync.disable(context, removeExported = false) }
+                }) { Text("Chỉ tắt") }
+            },
+        )
+    }
+
     if (showExport) {
         val writable = calendars.filter { it.writable }
         AlertDialog(
             onDismissRequest = { showExport = false },
-            title = { Text("Ghi vào lịch nào?") },
+            title = { Text("Tự động ghi vào lịch nào?") },
             text = {
                 if (writable.isEmpty()) {
                     Text("Không tìm thấy lịch có thể ghi. Hãy mở app Google Lịch và đăng nhập tài khoản Google trước.")
@@ -494,10 +546,18 @@ fun SettingsScreen(
                                     .clickable {
                                         showExport = false
                                         exporting = true
+                                        val previous = settings.syncCalendarId
                                         scope.launch {
-                                            runCatching { deviceRepo.exportToCalendar(cal.id, repo.events.value) }
+                                            runCatching {
+                                                // Đổi sang lịch khác: xoá bản đã ghi ở lịch cũ.
+                                                if (previous > 0 && previous != cal.id) {
+                                                    deviceRepo.exportToCalendar(previous, emptyList())
+                                                }
+                                                onChange { it.copy(syncCalendarId = cal.id) }
+                                                CalendarSync.syncIfNeeded(context, force = true)
+                                            }
                                                 .onSuccess { n ->
-                                                    toast(context, "Đã ghi $n sự kiện vào \"${cal.name}\". Google Lịch sẽ tự đồng bộ.")
+                                                    toast(context, "Đã bật tự động đồng bộ: ghi ${n ?: 0} sự kiện vào \"${cal.name}\".")
                                                     deviceRepo.refresh()
                                                 }
                                                 .onFailure { toast(context, "Không ghi được: ${it.message}") }

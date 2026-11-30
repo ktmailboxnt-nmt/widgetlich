@@ -12,6 +12,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import vn.widgetlich.app.data.CalendarSync
 import vn.widgetlich.app.data.WeatherRepository
 import vn.widgetlich.app.widget.updateAllWidgets
 
@@ -21,6 +22,7 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         runCatching { WeatherRepository.get(applicationContext).refresh(maxAgeMs = 2 * 60 * 60 * 1000L) }
         updateAllWidgets(applicationContext)
         Notifier.plan(applicationContext)
+        runCatching { CalendarSync.syncIfNeeded(applicationContext) }
         scheduleMidnight(applicationContext)
         return Result.success()
     }

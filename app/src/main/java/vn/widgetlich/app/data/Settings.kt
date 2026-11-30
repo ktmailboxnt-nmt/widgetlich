@@ -40,6 +40,8 @@ data class AppSettings(
     val deviceCalendar: Boolean = false,
     /** Các lịch trên máy bị ẩn. */
     val hiddenCalendars: Set<Long> = emptySet(),
+    /** Lịch trên máy được tự động ghi sự kiện của app (-1 = tắt). */
+    val syncCalendarId: Long = -1L,
 )
 
 class SettingsRepository private constructor(context: Context) {
@@ -65,6 +67,7 @@ class SettingsRepository private constructor(context: Context) {
             .putString(KEY_TET, next.tetMode.name)
             .putBoolean(KEY_DEVICE_CAL, next.deviceCalendar)
             .putString(KEY_HIDDEN_CALS, next.hiddenCalendars.joinToString(","))
+            .putLong(KEY_SYNC_CAL, next.syncCalendarId)
             .apply()
     }
 
@@ -86,6 +89,7 @@ class SettingsRepository private constructor(context: Context) {
             tetMode = runCatching { TetMode.valueOf(prefs.getString(KEY_TET, null)!!) }.getOrDefault(TetMode.AUTO),
             deviceCalendar = prefs.getBoolean(KEY_DEVICE_CAL, false),
             hiddenCalendars = prefs.getString(KEY_HIDDEN_CALS, "")!!.split(",").mapNotNull { it.toLongOrNull() }.toSet(),
+            syncCalendarId = prefs.getLong(KEY_SYNC_CAL, -1L),
         )
     }
 
@@ -103,6 +107,7 @@ class SettingsRepository private constructor(context: Context) {
         private const val KEY_TET = "tet_mode"
         private const val KEY_DEVICE_CAL = "device_calendar"
         private const val KEY_HIDDEN_CALS = "hidden_calendars"
+        private const val KEY_SYNC_CAL = "sync_calendar_id"
 
         @Volatile
         private var instance: SettingsRepository? = null
