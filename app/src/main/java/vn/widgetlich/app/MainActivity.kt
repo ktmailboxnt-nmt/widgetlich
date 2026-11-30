@@ -8,7 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import vn.widgetlich.app.data.SettingsRepository
 import vn.widgetlich.app.data.EventRepository
 import vn.widgetlich.app.ui.AppRoot
 import vn.widgetlich.app.ui.theme.WidgetLichTheme
@@ -27,9 +30,11 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val repo = EventRepository.get(this)
+        val settingsRepo = SettingsRepository.get(this)
         setContent {
-            WidgetLichTheme {
-                AppRoot(repo)
+            val settings by settingsRepo.settings.collectAsState()
+            WidgetLichTheme(settings) {
+                AppRoot(repo, settingsRepo, settings)
             }
         }
     }

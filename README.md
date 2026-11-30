@@ -11,8 +11,11 @@ App lịch âm – dương cho Android, giao diện Material 3 hiện đại, k�
 - **Đếm ngược đến Tết**.
 - **Sự kiện cá nhân lặp lại theo lịch âm**: ngày giỗ, sinh nhật âm… App tự đổi sang ngày dương mỗi năm.
 - **Thông báo nhắc**: nhắc đúng ngày hoặc trước 1, 3, 7 ngày. Có tuỳ chọn nhắc mùng 1 và Rằm (cả hôm trước để chuẩn bị).
-- **2 widget màn hình chính**: *Lịch hôm nay* (3×2) và *Lịch tháng* (4×4).
-- Chế độ sáng và tối; chạy **hoàn toàn offline**.
+- **Xem ngày tốt xấu**: 12 Trực (việc nên làm và nên kỵ), ngày kỵ (Tam nương, Nguyệt kỵ, Dương công kỵ), ngũ hành nạp âm, hướng Hỷ thần và Tài thần, tuổi xung hợp, giờ hắc đạo, chấm đánh giá ngày tốt trên lịch.
+- **Chọn ngày tốt** theo việc (cưới hỏi, khai trương, xuất hành, động thổ, nhập trạch, ký kết); có thể loại ngày xung tuổi theo năm sinh.
+- **5 widget màn hình chính**: Lịch hôm nay (3×2), Ngày gọn (2×2), Lịch tuần (4×1), Lịch tháng (4×4), Đếm ngược Tết hoặc sự kiện (2×2).
+- **Chọn màu giao diện**: Đỏ Tết, Xanh ngọc, Xanh biển, Tím, Hồng đào, Vàng kim, hoặc theo hình nền (Android 12+). Widget đổi màu theo. Có chế độ Sáng / Tối / Theo máy.
+- Chạy **hoàn toàn offline**.
 
 Lịch âm được tính bằng thuật toán thiên văn của Hồ Ngọc Đức theo múi giờ UTC+7. Vì vậy lịch ra đúng theo Việt Nam: ví dụ Tết 1985 và Tết 2030 ở Việt Nam khác ngày với Trung Quốc.
 

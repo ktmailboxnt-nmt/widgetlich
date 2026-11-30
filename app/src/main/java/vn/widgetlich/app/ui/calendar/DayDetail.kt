@@ -41,6 +41,7 @@ fun DayDetail(
     info: DayInfo,
     today: LocalDate,
     events: List<UserEvent>,
+    birthYear: Int?,
     onAddEvent: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -88,6 +89,8 @@ fun DayDetail(
             InfoRow("Mặt trăng", "${info.moonPhase.emoji} ${info.moonPhase.label}")
         }
 
+        AlmanacCard(info, birthYear)
+
         SectionCard(title = "Giờ hoàng đạo") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -118,7 +121,7 @@ private fun HeroCard(info: DayInfo, relative: String) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(AppColors.HeroGradient)
+            .background(AppColors.heroGradient)
             .padding(horizontal = 22.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

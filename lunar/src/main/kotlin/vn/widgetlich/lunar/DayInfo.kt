@@ -22,6 +22,16 @@ data class DayInfo(
     val moonPhase: MoonPhase get() = MoonPhase.ofJd(jd)
     val holidays: List<Holiday> get() = Holidays.holidaysOn(solar, lunar)
 
+    // Lịch vạn sự
+    val truc: Truc get() = Almanac.truc(jd)
+    val napAm: String get() = Almanac.napAm(jd)
+    val rating: DayRating get() = Almanac.rating(jd, lunar)
+    val badDayNames: List<String> get() = Almanac.badDayNames(lunar)
+    val goodPurposes: List<Purpose> get() = Almanac.goodPurposes(jd, lunar)
+    val unluckyHours: List<CanChi.LuckyHour> get() = Almanac.unluckyHours(jd)
+    val clashChiName: String get() = CanChi.CHI[Almanac.clashChi(jd)]
+    val harmonyChiNames: List<String> get() = Almanac.harmonyChi(jd).map { CanChi.CHI[it] }
+
     /** Ví dụ "10/10" hoặc "1/4N" cho tháng nhuận. */
     val lunarShort: String get() = "${lunar.day}/${lunar.month}${if (lunar.isLeap) "N" else ""}"
 

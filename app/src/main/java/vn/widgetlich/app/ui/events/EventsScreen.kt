@@ -30,6 +30,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import vn.widgetlich.app.widget.updateAllWidgets
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +68,8 @@ fun EventsScreen(
         events.map { it to it.nextOccurrence(today) }.sortedBy { it.second }
     }
     var pendingDelete by remember { mutableStateOf<UserEvent?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -109,6 +115,7 @@ fun EventsScreen(
                 TextButton(onClick = {
                     repo.remove(event.id)
                     pendingDelete = null
+                    scope.launch { updateAllWidgets(context) }
                 }) { Text("Xoá") }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Huỷ") } },
@@ -137,7 +144,7 @@ private fun TetCountdown(today: LocalDate, onClick: (LocalDate) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(AppColors.HeroGradient)
+            .background(AppColors.heroGradient)
             .clickable { onClick(tet) }
             .padding(22.dp),
     ) {

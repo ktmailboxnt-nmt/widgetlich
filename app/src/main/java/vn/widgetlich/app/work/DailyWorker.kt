@@ -1,21 +1,18 @@
 package vn.widgetlich.app.work
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
-import vn.widgetlich.app.widget.MonthWidget
-import vn.widgetlich.app.widget.TodayWidget
+import vn.widgetlich.app.widget.updateAllWidgets
 
 /** Chạy định kỳ: làm mới widget và gửi thông báo nhắc sự kiện. */
 class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        runCatching { TodayWidget().updateAll(applicationContext) }
-        runCatching { MonthWidget().updateAll(applicationContext) }
+        updateAllWidgets(applicationContext)
         Notifier.checkAndNotify(applicationContext)
         return Result.success()
     }

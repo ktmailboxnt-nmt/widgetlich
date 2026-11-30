@@ -32,6 +32,7 @@ import vn.widgetlich.app.MainActivity
 import vn.widgetlich.app.R
 import vn.widgetlich.app.data.toDayInfo
 import vn.widgetlich.lunar.DayInfo
+import vn.widgetlich.app.ui.theme.Palette
 
 /** Widget "Lịch tháng": lưới tháng có ngày âm. */
 class MonthWidget : GlanceAppWidget() {
@@ -45,7 +46,8 @@ class MonthWidget : GlanceAppWidget() {
             date to date.toDayInfo()
         }
         val todayInfo = today.toDayInfo()
-        provideContent { MonthContent(ym, today, todayInfo, cells) }
+        val palette = widgetPalette(context)
+        provideContent { MonthContent(ym, today, todayInfo, cells, palette) }
     }
 }
 
@@ -64,6 +66,7 @@ private fun MonthContent(
     today: LocalDate,
     todayInfo: DayInfo,
     cells: List<Pair<LocalDate, DayInfo>>,
+    palette: Palette,
 ) {
     Column(
         modifier = GlanceModifier
@@ -78,7 +81,7 @@ private fun MonthContent(
         ) {
             Text(
                 "Tháng ${ym.monthValue}/${ym.year}",
-                style = TextStyle(color = ColorProvider(Red), fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(palette.gradientStart), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                 modifier = GlanceModifier.defaultWeight(),
             )
             Text(
@@ -109,6 +112,7 @@ private fun MonthContent(
                         info = info,
                         inMonth = date.monthValue == ym.monthValue,
                         isToday = date == today,
+                        palette = palette,
                     )
                 }
             }
@@ -122,6 +126,7 @@ private fun androidx.glance.layout.RowScope.DayCell(
     info: DayInfo,
     inMonth: Boolean,
     isToday: Boolean,
+    palette: Palette,
 ) {
     val isRed = info.dayOfWeekIndex == 6 || info.holidays.any { it.isDayOff }
     val solarColor = when {
@@ -138,7 +143,7 @@ private fun androidx.glance.layout.RowScope.DayCell(
     }
     val base = GlanceModifier.defaultWeight().fillMaxHeight()
     Column(
-        modifier = if (isToday) base.background(ImageProvider(R.drawable.widget_today_cell)) else base,
+        modifier = if (isToday) base.background(ImageProvider(palette.widgetCell)) else base,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {

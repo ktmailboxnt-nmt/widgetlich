@@ -45,6 +45,8 @@ import vn.widgetlich.app.data.toDayInfo
 import vn.widgetlich.app.ui.components.Dot
 import vn.widgetlich.app.ui.theme.AppColors
 import vn.widgetlich.lunar.DayInfo
+import vn.widgetlich.lunar.DayRating
+import vn.widgetlich.app.data.AppSettings
 
 private const val BASE_YEAR = 1900
 private const val MONTH_COUNT = 201 * 12 // 1900 .. 2100
@@ -58,6 +60,7 @@ fun CalendarScreen(
     selected: LocalDate,
     onSelect: (LocalDate) -> Unit,
     events: List<UserEvent>,
+    settings: AppSettings,
     onAddEvent: (LocalDate) -> Unit,
 ) {
     val today = remember { LocalDate.now() }
@@ -106,6 +109,7 @@ fun CalendarScreen(
                 selected = selected,
                 today = today,
                 events = events,
+                showGoodDays = settings.showGoodDays,
                 onSelect = onSelect,
             )
         }
@@ -113,6 +117,7 @@ fun CalendarScreen(
             info = selectedInfo,
             today = today,
             events = events.filter { it.matches(selectedInfo) },
+            birthYear = settings.birthYear,
             onAddEvent = { onAddEvent(selected) },
         )
         Spacer(Modifier.height(24.dp))
@@ -189,6 +194,7 @@ private fun MonthGrid(
     selected: LocalDate,
     today: LocalDate,
     events: List<UserEvent>,
+    showGoodDays: Boolean,
     onSelect: (LocalDate) -> Unit,
 ) {
     val cells = remember(ym) {
@@ -211,6 +217,7 @@ private fun MonthGrid(
                         isToday = date == today,
                         isSelected = date == selected,
                         hasEvent = events.any { it.matches(info) },
+                        isGoodDay = showGoodDays && info.rating == DayRating.GOOD,
                         onClick = { onSelect(date) },
                         modifier = Modifier.weight(1f),
                     )
@@ -228,6 +235,7 @@ private fun DayCell(
     isToday: Boolean,
     isSelected: Boolean,
     hasEvent: Boolean,
+    isGoodDay: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -292,6 +300,7 @@ private fun DayCell(
                     Dot((if (isToday) cs.onPrimary else holidayColor).copy(alpha = dotAlpha))
                 }
                 if (hasEvent) Dot(AppColors.Gold.copy(alpha = dotAlpha))
+                if (isGoodDay) Dot((if (isToday) cs.onPrimary else AppColors.lucky()).copy(alpha = dotAlpha))
             }
         }
     }

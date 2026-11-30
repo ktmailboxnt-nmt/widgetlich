@@ -141,7 +141,7 @@ private fun ResultCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(AppColors.HeroGradient)
+            .background(AppColors.heroGradient)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

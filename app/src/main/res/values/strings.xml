@@ -4,5 +4,11 @@
     <string name="widget_today_description">Ngày dương, ngày âm và Can Chi hôm nay</string>
     <string name="widget_month_name">Lịch tháng</string>
     <string name="widget_month_description">Lịch tháng có ngày âm</string>
+    <string name="widget_compact_name">Ngày gọn</string>
+    <string name="widget_compact_description">Ngày dương và âm hôm nay, cỡ nhỏ</string>
+    <string name="widget_week_name">Lịch tuần</string>
+    <string name="widget_week_description">7 ngày trong tuần kèm ngày âm</string>
+    <string name="widget_countdown_name">Đếm ngược</string>
+    <string name="widget_countdown_description">Đếm ngược đến Tết hoặc sự kiện gần nhất</string>
     <string name="notification_channel">Nhắc sự kiện</string>
 </resources>
