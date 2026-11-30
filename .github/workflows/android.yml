@@ -32,11 +32,14 @@ jobs:
       - name: Report build errors
         if: failure()
         run: |
-          # Hiện lỗi biên dịch thành annotation để dễ xem.
-          grep -E '^e: ' build.log | head -20 | while IFS= read -r line; do echo "::error title=Kotlin::$line"; done || true
-          grep -E 'AAPT: error|error: ' build.log | head -10 | while IFS= read -r line; do echo "::error title=Build::$line"; done || true
-          msg=$(grep -A 25 'What went wrong' build.log | head -60 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          # Hiện lỗi thành annotation để dễ xem.
+          if [ ! -f build.log ]; then echo "::error title=CI::Build chưa chạy (lỗi ở bước cài đặt)"; exit 0; fi
+          grep -E '^e: ' build.log | head -15 | while IFS= read -r line; do echo "::error title=Kotlin::$line"; done || true
+          grep -E 'AAPT: error' build.log | head -5 | while IFS= read -r line; do echo "::error title=AAPT::$line"; done || true
+          msg=$(grep -A 25 'What went wrong' build.log | head -40 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
           [ -n "$msg" ] && echo "::error title=Gradle::$msg" || true
+          tailmsg=$(tail -n 40 build.log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+          echo "::error title=Log tail::$tailmsg"
 
       - name: Rename APKs
         run: |
@@ -49,11 +52,16 @@ jobs:
           name: LichViet-apk
           path: dist/*.apk
 
-      - name: Publish "latest" release
+      - name: Release tag name
         if: github.event_name == 'push'
+        run: echo "APK_TAG=apk-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        if: github.event_name == 'push'
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-${{ github.ref_name }}
+          tag_name: ${{ env.APK_TAG }}
           name: Lịch Việt (bản mới nhất – ${{ github.ref_name }})
           prerelease: true
           make_latest: false
