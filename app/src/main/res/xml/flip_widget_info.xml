@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_flip_description"
+    android:previewImage="@drawable/preview_flip_img"
     android:previewLayout="@layout/preview_flip"
     android:initialLayout="@layout/widget_flip"
     android:minWidth="180dp"

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_countdown_description"
+    android:previewImage="@drawable/preview_countdown_img"
     android:previewLayout="@layout/preview_countdown"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="110dp"
