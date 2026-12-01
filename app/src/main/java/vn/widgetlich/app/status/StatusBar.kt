@@ -16,6 +16,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -81,19 +82,33 @@ object StatusBarLunar {
         ensureChannel(app)
         val info = LocalDate.now().toDayInfo()
         val weather = WeatherRepository.get(app).weather.value
-        val title = "${info.lunarLongText} · ${info.yearCanChi}"
-        val text = buildString {
+        val lunarMonth = (if (info.lunar.isLeap) "Nhuận " else "") + "tháng ${info.lunarMonthName}"
+        val title = "$lunarMonth · Năm ${info.yearCanChi}"
+        val line1 = buildString {
             append(info.dayOfWeekName).append(", ").append(info.solar.day).append('/').append(info.solar.month)
-            append(" · Ngày ").append(info.dayCanChi)
-            append(" · ").append(info.rating.label)
-            if (weather != null) append(" · ").append(weatherIcon(weather.currentCode)).append(' ')
-                .append("%.0f".format(weather.currentTemp)).append('°')
+            if (weather != null) {
+                append(" · ").append(weatherIcon(weather.currentCode)).append(' ')
+                append("%.0f".format(weather.currentTemp)).append('°')
+            }
         }
-        val details = buildString {
-            append(text)
-            append("\nGiờ hoàng đạo: ").append(info.luckyHours.joinToString(", ") { "${it.chi} (${it.range})" })
-            info.holidays.firstOrNull()?.let { append("\n🎉 ").append(it.name) }
+        val line2 = "Ngày ${info.dayCanChi} · ${info.rating.label}"
+        val hours = "Giờ hoàng đạo: " + info.luckyHours.joinToString(", ") { "${it.chi} (${it.range})" }
+        val extra = info.holidays.firstOrNull()?.let { "🎉 ${it.name}" } ?: "Trực ${info.truc.name} · Sao ${info.mansion.short}"
+
+        fun fill(views: RemoteViews) {
+            views.setTextViewText(R.id.n_lunar_day, "${info.lunar.day}")
+            views.setTextViewText(R.id.n_lunar_month, "${info.lunar.month}${if (info.lunar.isLeap) "N" else ""} âm")
+            views.setTextViewText(R.id.n_title, title)
+            views.setTextViewText(R.id.n_line1, line1)
+            views.setTextViewText(R.id.n_line2, line2)
         }
+        val small = RemoteViews(app.packageName, R.layout.notif_lunar_small).also(::fill)
+        val big = RemoteViews(app.packageName, R.layout.notif_lunar_big).also {
+            fill(it)
+            it.setTextViewText(R.id.n_hours, hours)
+            it.setTextViewText(R.id.n_extra, extra)
+        }
+
         val intent = PendingIntent.getActivity(
             app,
             2,
@@ -102,9 +117,12 @@ object StatusBarLunar {
         )
         val notification = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(IconCompat.createWithBitmap(lunarDayBitmap(info.lunar.day, info.lunar.month)))
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
+            // Tiêu đề ngắn dùng khi máy không hỗ trợ bố cục riêng.
+            .setContentTitle("${info.lunar.day}/${info.lunar.month} âm · ${info.dayCanChi}")
+            .setContentText(line1)
+            .setCustomContentView(small)
+            .setCustomBigContentView(big)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(intent)
             .setOngoing(true)
             .setShowWhen(false)

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_flip_description"
+    android:previewLayout="@layout/preview_flip"
     android:initialLayout="@layout/widget_flip"
-    android:previewLayout="@layout/widget_flip"
     android:minWidth="180dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"

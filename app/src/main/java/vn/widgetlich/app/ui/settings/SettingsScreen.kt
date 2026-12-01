@@ -303,6 +303,13 @@ fun SettingsScreen(
                 }
             }
             Text(
+                "Máy Xiaomi / Redmi / POCO (HyperOS, MIUI): vào Cài đặt → Thông báo & Trung tâm điều khiển → " +
+                    "Biểu tượng thông báo (thanh trạng thái) → bật. Một số máy chỉ hiện biểu tượng app thay vì số ngày âm; " +
+                    "khi đó hãy dùng ô Lịch âm trong cài đặt nhanh hoặc widget.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
                 "Ô \"Lịch âm\" trong bảng cài đặt nhanh: kéo thanh thông báo xuống → bấm ✏️ (chỉnh sửa) → kéo ô Lịch âm vào.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

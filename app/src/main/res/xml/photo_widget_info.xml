@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_photo_description"
+    android:previewLayout="@layout/preview_photo"
     android:initialLayout="@layout/widget_photo"
-    android:previewLayout="@layout/widget_photo"
     android:minWidth="180dp"
     android:minHeight="180dp"
     android:minResizeWidth="110dp"
